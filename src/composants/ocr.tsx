@@ -181,6 +181,8 @@ export const LIBELLES_OCR: Record<string, string> = {
 export interface Remplissage {
   champs: Record<string, string>;
   ocr: string[];
+  /** Champs remplis mais douteux, surlignés en orange. */
+  doutes: string[];
   remplis: string[];
   ignores: string[];
   manquants: string[];
@@ -192,7 +194,7 @@ export interface Remplissage {
  */
 export function remplir(lu: ResultatCni, actuel: Record<string, string>, ocrPrecedent: string[], cible: Record<string, keyof ResultatCni | 'sexeCourt'>): Remplissage {
   const aujourdHui = new Date().toISOString().slice(0, 10);
-  const out: Remplissage = { champs: {}, ocr: [], remplis: [], ignores: [], manquants: [] };
+  const out: Remplissage = { champs: {}, ocr: [], doutes: [], remplis: [], ignores: [], manquants: [] };
   for (const [champ, source] of Object.entries(cible)) {
     let v = source === 'sexeCourt' ? (lu.sexe === 'MASCULIN' ? 'M' : lu.sexe === 'FEMININ' ? 'F' : '') : String(lu[source] ?? '');
     if (source === 'date_naissance' && v > aujourdHui) v = '';
@@ -205,6 +207,7 @@ export function remplir(lu: ResultatCni, actuel: Record<string, string>, ocrPrec
     }
     out.champs[champ] = v;
     out.ocr.push(champ);
+    if (lu.a_verifier?.includes((source === 'sexeCourt' ? 'sexe' : source) as ResultatCni['a_verifier'][number])) out.doutes.push(champ);
     out.remplis.push(LIBELLES_OCR[champ]);
   }
   return out;
@@ -228,6 +231,7 @@ export function ZoneLecture({ etat, bilan, alerte, peutLire, onLire }: {
       ) : bilan ? (
         <span>
           {bilan.remplis.length ? <>CNI lue : <b>{liste(bilan.remplis)}</b> rempli{bilan.remplis.length > 1 ? 's' : ''} (surligné{bilan.remplis.length > 1 ? 's' : ''} en jaune) — vérifiez.</> : 'CNI lue : aucun champ rempli.'}
+          {bilan.doutes.length > 0 && <> <b className="orange">À vérifier en priorité (lecture incertaine, en orange) : {liste(bilan.doutes.map((d) => LIBELLES_OCR[d]))}.</b></>}
           {bilan.ignores.length > 0 && <> Différent de votre saisie, non modifié : {liste(bilan.ignores)}.</>}
           {bilan.manquants.length > 0 && <> Non lu : {liste(bilan.manquants)}.</>}
           {bilan.manquants.some((m) => m === 'NIN') && <> Le NIN (13 chiffres) est au <b>verso</b> : photographiez-le bien net.</>}

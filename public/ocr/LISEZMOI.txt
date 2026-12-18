@@ -1,0 +1,3 @@
+ocrb.traineddata : modèle Tesseract (LSTM, version entière) entraîné sur la police OCR-B des zones codées (MRZ).
+Source : https://github.com/Shreeshrii/tessdata_ocrb (fichier ocrb_int.traineddata), licence Apache 2.0.
+Utilisé par src/lib/ocr/ocrCni.ts pour lire la zone codée au verso des CNI.

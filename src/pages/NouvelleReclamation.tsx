@@ -20,6 +20,7 @@ interface Personne {
   photo: PhotoLocale | null; recto: PhotoLocale | null; verso: PhotoLocale | null;
   /** Champs remplis par la lecture de la CNI (surlignés), que l'agent n'a pas retouchés. */
   ocr?: string[];
+  ocrDoute?: string[];
 }
 
 const personne = (role: Personne['role']): Personne => ({
@@ -60,9 +61,9 @@ export default function NouvelleReclamation() {
   };
   // Une saisie de l'agent retire le surlignage « lu sur la CNI » du champ.
   const changer = (i: number, champs: Partial<Personne>) => setPersonnes((l) => l.map((p, j) => (j === i
-    ? { ...p, ...champs, ocr: champs.ocr ?? (p.ocr ?? []).filter((k) => !(k in champs)) }
+    ? { ...p, ...champs, ocr: champs.ocr ?? (p.ocr ?? []).filter((k) => !(k in champs)), ocrDoute: champs.ocrDoute ?? (p.ocrDoute ?? []).filter((k) => !(k in champs)) }
     : p)));
-  const lu = (p: Personne, champ: string) => (p.ocr?.includes(champ) ? 'ocr' : undefined);
+  const lu = (p: Personne, champ: string) => (p.ocr?.includes(champ) ? (p.ocrDoute?.includes(champ) ? 'ocr doute' : 'ocr') : undefined);
 
   function verifier(): string | null {
     if (!commune) return 'Choisissez le département et la commune.';
@@ -100,7 +101,7 @@ export default function NouvelleReclamation() {
         cotisationPayee: ouiNon(paiement.cotisationPayee), dateCotisation: paiement.dateCotisation || null,
         modeCotisation: paiement.modeCotisation || null, reference: paiement.reference, photoRecuId: recu?.id ?? null,
       },
-      personnes: personnes.map(({ photo, recto, verso, ocr: _ocr, ...p }) => ({ ...p, photoId: photo!.id, photosPieces: [recto, verso].flatMap((x) => (x ? [x.id] : [])) })),
+      personnes: personnes.map(({ photo, recto, verso, ocr: _ocr, ocrDoute: _d, ...p }) => ({ ...p, photoId: photo!.id, photosPieces: [recto, verso].flatMap((x) => (x ? [x.id] : [])) })),
     });
   }, (r) => {
     if (!r) return;
@@ -224,7 +225,7 @@ function PiecesPersonne({ personne: p, onChanger }: { personne: Personne; onChan
     });
     setBilan(b);
     const gardes = (a.ocr ?? []).filter((k) => !(k in b.champs) && !b.ocr.includes(k));
-    onChanger({ ...b.champs, ocr: [...gardes, ...b.ocr] });
+    onChanger({ ...b.champs, ocr: [...gardes, ...b.ocr], ocrDoute: [...(a.ocrDoute ?? []).filter((k) => gardes.includes(k)), ...b.doutes] });
     const nin = b.champs.numeroPiece;
     if (nin && navigator.onLine) {
       try {

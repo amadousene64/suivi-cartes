@@ -28,6 +28,7 @@ export interface PersonneSaisie {
   photo: PhotoLocale | null;
   /** Champs remplis par la lecture de la CNI, non retouchés (pour le surlignage seulement, jamais envoyé). */
   ocr?: string[];
+  ocrDoute?: string[];
 }
 
 export interface EnrolementSaisi {
@@ -99,7 +100,7 @@ export function versDemande(e: Omit<EnrolementSaisi, 'utilisateurId' | 'creeLe' 
     adherentCni: e.adherentCni,
     adherentManuel: e.adherentManuel,
     recuId: e.recu.id,
-    personnes: e.personnes.map(({ photo, ocr: _ocr, ...p }) => ({ ...p, lien: p.lien || null, photoId: photo?.id })),
+    personnes: e.personnes.map(({ photo, ocr: _ocr, ocrDoute: _d, ...p }) => ({ ...p, lien: p.lien || null, photoId: photo?.id })),
   };
 }
 

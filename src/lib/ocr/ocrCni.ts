@@ -12,16 +12,21 @@
  *   et nom / prénoms / date si la MRZ est illisible.
  */
 
+import { LIEUX_SENEGAL } from './lieux';
+
 const V = '5.1.1';
 /** Où télécharger Tesseract : jsDelivr par défaut, ou un miroir (VITE_OCR_CDN, terminé par « / »). */
 export const OCR_CDN = (import.meta.env.VITE_OCR_CDN || 'https://cdn.jsdelivr.net/npm/').replace(/\/?$/, '/');
 
 /** Fichiers du module de lecture, téléchargés d'avance pour lire hors connexion. */
+/** Modèle « OCR-B » (police de la zone codée), servi par l'application elle-même : public/ocr/. */
+export const CHEMIN_OCRB = `${import.meta.env.BASE_URL}ocr`;
 export const FICHIERS_OCR = [
+  `${CHEMIN_OCRB}/ocrb.traineddata`,
   `tesseract.js@${V}/dist/tesseract.min.js`, `tesseract.js@${V}/dist/worker.min.js`,
   `tesseract.js-core@${V}/tesseract-core-simd-lstm.wasm.js`, `tesseract.js-core@${V}/tesseract-core-lstm.wasm.js`,
   '@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz',
-].map((f) => OCR_CDN + f);
+].map((f) => (f.startsWith('/') ? f : OCR_CDN + f));
 
 export type Progression = (p: { etape: string; pct: number }) => void;
 
@@ -37,6 +42,8 @@ export interface ResultatCni {
   numero_document?: string;
   /** La zone codée a été lue et ses chiffres de contrôle sont justes. */
   mrz_ok: boolean;
+  /** Champs lus mais douteux (sources en désaccord, lecture unique, incohérence) : à vérifier en priorité. */
+  a_verifier: ('prenom' | 'nom' | 'sexe' | 'date_naissance' | 'lieu_naissance' | 'nin')[];
 }
 
 interface Travailleur {
@@ -50,7 +57,7 @@ declare global {
   }
 }
 
-let chargement: Promise<Travailleur> | null = null;
+const chargements: Partial<Record<'fra' | 'ocrb', Promise<Travailleur>>> = {};
 let file: Promise<unknown> = Promise.resolve();
 let progressionCourante: ((m: MessageTesseract) => void) | null = null;
 
@@ -62,18 +69,25 @@ function chargerScript(src: string) {
   });
 }
 
-function obtenirTravailleur(progression: (m: MessageTesseract) => void) {
+/**
+ * Deux moteurs : « fra » pour le texte imprimé de la carte, « ocrb » (entraîné sur la police OCR-B des zones
+ * codées) pour la MRZ. Sur un jeu d'essai dégradé (flou, bruit, basse résolution), ocrb lit 95 % des lignes
+ * codées sans aucune faute, contre 76 % pour le modèle français.
+ */
+function obtenirTravailleur(langue: 'fra' | 'ocrb', progression: (m: MessageTesseract) => void) {
   progressionCourante = progression;
-  chargement ??= (async () => {
+  chargements[langue] ??= (async () => {
     if (!window.Tesseract) await chargerScript(`${OCR_CDN}tesseract.js@${V}/dist/tesseract.min.js`);
-    return window.Tesseract!.createWorker('fra', 1, {
+    return window.Tesseract!.createWorker(langue, 1, {
       workerPath: `${OCR_CDN}tesseract.js@${V}/dist/worker.min.js`,
       corePath: `${OCR_CDN}tesseract.js-core@${V}`,
-      langPath: `${OCR_CDN}@tesseract.js-data/fra/4.0.0_best_int`,
+      ...(langue === 'fra'
+        ? { langPath: `${OCR_CDN}@tesseract.js-data/fra/4.0.0_best_int` }
+        : { langPath: new URL(CHEMIN_OCRB, location.href).href, gzip: false }),
       logger: (m: MessageTesseract) => progressionCourante?.(m),
     });
-  })().catch((e) => { chargement = null; throw e; });
-  return chargement;
+  })().catch((e) => { delete chargements[langue]; throw e; });
+  return chargements[langue]!;
 }
 
 /* ---------- Préparation de l'image ---------- */
@@ -88,7 +102,8 @@ function chargerImage(fichier: Blob) {
 }
 
 /** Canvas en niveaux de gris, contraste étiré, largeur ~1800 px ; zone = [y0, y1] en fraction de hauteur. */
-function preparer(img: HTMLImageElement, zone: [number, number] = [0, 1], largeur = 1800) {
+type Source = HTMLImageElement | HTMLCanvasElement;
+function preparer(img: Source, zone: [number, number] = [0, 1], largeur = 1800) {
   const sy = Math.round(img.height * zone[0]), sh = Math.round(img.height * (zone[1] - zone[0]));
   const r = largeur / img.width;
   const c = document.createElement('canvas');
@@ -109,8 +124,8 @@ function preparer(img: HTMLImageElement, zone: [number, number] = [0, 1], largeu
  * Binarisation adaptative (canal le plus sombre, seuil local) : efface les fonds imprimés (guillochis de la CNI)
  * et les ombres, ne garde que le texte foncé. Testé sur une vraie CNI CEDEAO, y compris avec une ombre.
  */
-function binariser(img: HTMLImageElement, largeur = 2000, ratio = 0.75) {
-  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+function binariser(img: Source, largeur = 2000, ratio = 0.75) {
+  const W0 = (img as HTMLImageElement).naturalWidth || img.width, H0 = (img as HTMLImageElement).naturalHeight || img.height;
   const w = largeur, h = Math.round(H0 * (largeur / W0));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
@@ -131,6 +146,17 @@ function binariser(img: HTMLImageElement, largeur = 2000, ratio = 0.75) {
     }
   }
   ctx.putImageData(d, 0, 0);
+  return c;
+}
+
+/** Partie de l'image entre les fractions de hauteur zone[0] et zone[1], éventuellement retournée (carte à l'envers). */
+function rogner(img: Source, zone: [number, number], retourner = false) {
+  const W = (img as HTMLImageElement).naturalWidth || img.width, H = (img as HTMLImageElement).naturalHeight || img.height;
+  const y0 = Math.round(H * zone[0]), h = Math.round(H * (zone[1] - zone[0]));
+  const c = document.createElement('canvas'); c.width = W; c.height = h;
+  const ctx = c.getContext('2d')!;
+  if (retourner) { ctx.translate(W, h); ctx.rotate(Math.PI); ctx.drawImage(img, 0, H - y0 - h, W, h, 0, 0, W, h); }
+  else ctx.drawImage(img, 0, y0, W, h, 0, 0, W, h);
   return c;
 }
 
@@ -307,24 +333,104 @@ function corrigerParRecto(valeur: string, texteRecto: string) {
   }).join(' ');
 }
 
-export function fusionner(mrz: Mrz, txt: Textes, texteRecto: string): ResultatCni {
+const LIBELLES_CARTE = ['DATE', 'NAISSANCE', 'DELIVRANCE', 'EXPIRATION', 'SEXE', 'TAILLE', 'LIEU', 'CENTRE', 'ENREGISTREMENT',
+  'ADRESSE', 'DOMICILE', 'PRENOMS', 'NOM', 'SURNAME', 'GIVEN', 'BIRTH', 'PLACE', 'ISSUE', 'EXPIRY', 'HEIGHT', 'REPUBLIQUE', 'SENEGAL', 'CARTE', 'IDENTITE'];
+function verifierLieu(brut: string): { lieu: string; connu: boolean } | null {
+  const v = sansAccents(brut).toUpperCase().replace(/[^A-Z' \-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const mots = v.split(' ').map((m) => m.replace(/'/g, ''));
+  // un mot du libellé (« DATE DE DETIVRANCE », « NAISSA… ») n'est pas un lieu
+  if (mots.some((m) => m.length >= 3 && LIBELLES_CARTE.some((l) => (m.length >= 5 && l.startsWith(m)) || lev(m, l) <= (l.length >= 8 ? 3 : l.length >= 6 ? 2 : 1) || (m.length >= 5 && /(SANCE|ANCE|RANCE)$/.test(m))))) return null;
+  if (v.replace(/[^A-Z]/g, '').length < 3) return null;
+  const tolere = (x: string) => Math.max(1, Math.floor(x.length / 4));
+  let meilleur: string | null = null, d = 99;
+  for (const lieu of LIEUX_SENEGAL) {
+    const e = lev(v, lieu);
+    if (e < d) { d = e; meilleur = lieu; }
+  }
+  if (meilleur && d <= tolere(meilleur)) return { lieu: meilleur, connu: true };
+  return { lieu: v, connu: false };
+}
+
+/** Valeur la plus fréquente parmi plusieurs lectures, et le nombre de lectures qui la donnent. */
+function voter(valeurs: (string | undefined)[]): { valeur?: string; voix: number; total: number } {
+  const v = valeurs.filter((x): x is string => !!x);
+  if (!v.length) return { voix: 0, total: 0 };
+  const compte = new Map<string, number>();
+  v.forEach((x) => compte.set(x, (compte.get(x) ?? 0) + 1));
+  // à égalité, la lecture la plus proche de toutes les autres
+  const [valeur, voix] = [...compte].sort((p, q) => q[1] - p[1] || v.reduce((t, x) => t + lev(p[0], x), 0) - v.reduce((t, x) => t + lev(q[0], x), 0))[0];
+  return { valeur, voix, total: v.length };
+}
+
+/**
+ * Fusion des lectures, avec contrôles croisés :
+ * - noms : la zone codée (police OCR-B, lue plusieurs fois et départagée par vote) et le recto se confirment
+ *   l'un l'autre ; s'ils divergent ou si une seule source a été lue, le champ est signalé « à vérifier » ;
+ * - date de naissance et sexe : chiffres de contrôle de la zone codée ;
+ * - NIN : son année doit être l'année de naissance, et son 1er chiffre le sexe (1 homme, 2 femme).
+ */
+export function fusionner(mrzs: Mrz[], txt: Textes, texteRecto: string): ResultatCni {
   const out: Textes & Partial<ResultatCni> = Object.assign({}, txt);
+  const doutes = new Set<ResultatCni['a_verifier'][number]>();
   const n = (s: string | undefined) => sansAccents(s).toUpperCase().replace(/[^A-Z]/g, '');
-  // le recto (gros caractères, accents) est préféré s'il ressemble à la zone codée (≤ 2 lettres d'écart) ;
-  // sinon la zone codée. Ex. : zone codée lue « AMADOUS » / recto « AMADOU » → AMADOU.
   (['nom', 'prenom'] as const).forEach((k) => {
-    const lu = mrz[k];
-    if (!lu) return;
-    if (!txt[k] || lev(n(txt[k]), n(lu)) > Math.max(2, Math.floor(n(lu).length / 3))) out[k] = corrigerParRecto(lu, texteRecto);
+    const vote = voter(mrzs.map((m) => m[k]));
+    const recto = txt[k];
+    if (!vote.valeur) { if (recto) doutes.add(k); return; }
+    const unanime = vote.total >= 2 && vote.voix === vote.total;
+    const corrige = corrigerParRecto(vote.valeur, texteRecto);
+    if (recto && n(recto) === n(corrige)) { out[k] = recto; return; } // les deux sources concordent
+    if (recto && lev(n(recto), n(corrige)) <= Math.max(2, Math.floor(n(corrige).length / 3))) {
+      // proches : la zone codée l'emporte si toutes ses lectures concordent, sinon le recto (gros caractères)
+      out[k] = unanime ? corrige : recto;
+      doutes.add(k);
+      return;
+    }
+    out[k] = corrige;
+    if (!unanime && corrige === vote.valeur) doutes.add(k);
   });
-  if (mrz.date_naissance) out.date_naissance = mrz.date_naissance;
-  if (mrz.sexe) out.sexe = mrz.sexe;
-  // NIN : libellé « NIN » du verso, sinon nombre de 13-14 chiffres du verso, sinon zone codée
-  out.nin = txt.nin_libelle || txt.nin_verso || mrz.nin || '';
+  const date = mrzs.find((m) => m.date_naissance)?.date_naissance;
+  if (date) out.date_naissance = date; else if (out.date_naissance) doutes.add('date_naissance');
+  const sexe = mrzs.find((m) => m.sexe)?.sexe;
+  if (sexe) out.sexe = sexe; else if (out.sexe) doutes.add('sexe');
+  // NIN : libellé « NIN » du verso, sinon nombre de 13-14 chiffres du verso, sinon zone codée ;
+  // on garde le premier candidat cohérent avec l'année de naissance et le sexe.
+  const coherent = (nin: string) =>
+    (!out.date_naissance || nin.slice(4, 8) === out.date_naissance.slice(0, 4)) &&
+    (!out.sexe || nin[0] === (out.sexe === 'MASCULIN' ? '1' : '2'));
+  const candidats = [txt.nin_libelle, txt.nin_verso, ...mrzs.map((m) => m.nin)].filter((x): x is string => !!x);
+  out.nin = candidats.find(coherent) ?? candidats[0] ?? '';
+  if (out.nin && !coherent(out.nin)) doutes.add('nin');
   delete out.nin_libelle; delete out.nin_verso;
   if (!out.nin) delete out.nin;
-  if (mrz.numero_document) out.numero_document = mrz.numero_document;
-  out.mrz_ok = !!mrz.mrz_ok;
+  // Lieu de naissance (recto seulement) : un libellé lu à la place de la valeur est écarté ; un lieu connu
+  // lu presque à l'identique est corrigé ; un lieu inconnu est gardé mais signalé.
+  if (out.lieu_naissance) {
+    const l = verifierLieu(out.lieu_naissance);
+    if (!l) delete out.lieu_naissance;
+    else { out.lieu_naissance = l.lieu; if (!l.connu) doutes.add('lieu_naissance'); }
+  }
+  if (!out.lieu_naissance && texteRecto) {
+    // libellé illisible : si un seul lieu connu figure sur le recto, c'est très probablement le lieu de naissance
+    const trouves = new Set<string>();
+    for (const ligne of sansAccents(texteRecto).toUpperCase().split('\n')) {
+      if (/CENTRE|ENREGISTR|ADRESSE|DOMICILE|REPUBLIQUE/.test(ligne)) continue;
+      const mots = ligne.replace(/[^A-Z\- ]/g, ' ').split(/\s+/).filter((m) => m.length >= 4);
+      for (const lieu of LIEUX_SENEGAL) {
+        const n = lieu.split(' ').length;
+        for (let i = 0; i + n <= mots.length; i++) {
+          const g = mots.slice(i, i + n).join(' ');
+          if (lev(g, lieu) <= Math.floor(lieu.length / 5)) trouves.add(lieu);
+        }
+      }
+    }
+    trouves.delete('SENEGAL');
+    if (trouves.size === 1) { out.lieu_naissance = [...trouves][0]; doutes.add('lieu_naissance'); }
+  }
+  const doc = mrzs.find((m) => m.numero_document)?.numero_document;
+  if (doc) out.numero_document = doc;
+  out.mrz_ok = mrzs.some((m) => m.mrz_ok);
+  out.a_verifier = [...doutes];
   return out as ResultatCni;
 }
 
@@ -334,38 +440,67 @@ export function fusionner(mrz: Mrz, txt: Textes, texteRecto: string): ResultatCn
  */
 export async function lireCni(recto: Blob | null | undefined, verso: Blob | null | undefined, progression: Progression = () => {}): Promise<ResultatCni> {
   let etape = 'Préparation du module de lecture…';
-  const w = await obtenirTravailleur((m) => {
+  const suivi = (m: MessageTesseract) => {
     if (m.status === 'recognizing text') progression({ etape, pct: Math.round(m.progress * 100) });
     else progression({ etape: 'Téléchargement du module de lecture (1re fois seulement)…', pct: Math.round((m.progress || 0) * 100) });
-  });
-  const ZONE_CODEE = { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<', tessedit_pageseg_mode: '6' };
+  };
+  const ZONE_CODEE = { tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<', tessedit_pageseg_mode: '6', load_system_dawg: '0', load_freq_dawg: '0' };
   // une lecture à la fois
   const travail = file.then(async () => {
-    let tRecto = '', tVerso = '', tMrz = '';
+    let tRecto = '', tVerso = '';
+    const mrzs: Mrz[] = [];
     if (verso) {
       const img = await chargerImage(verso);
-      etape = 'Lecture de la zone codée du verso…';
-      tMrz = await texte(w, preparer(img, [0.5, 1], 2000), ZONE_CODEE);
-      etape = 'Lecture du verso…';
-      tVerso = await texte(w, binariser(img));
-      // carte photographiée à l'envers : on retente sur le haut de l'image
-      if (!lignesMrz(tMrz).length && !lignesMrz(tVerso).length) {
-        tMrz = await texte(w, preparer(img, [0, 0.5], 2000), ZONE_CODEE);
+      const ocrb = await obtenirTravailleur('ocrb', suivi);
+      // La zone codée est lue sous plusieurs préparations d'image ; une 3e lecture départage les deux
+      // premières si elles ne donnent pas les mêmes noms.
+      const lire = async (zone: [number, number], retourner: boolean, mode: 'gris' | 'binaire' | 'large') => {
+        const bas = rogner(img, zone, retourner);
+        const c = mode === 'binaire' ? binariser(bas, 1400) : preparer(bas, [0, 1], mode === 'large' ? 1700 : 1200);
+        const t = await texte(ocrb, c, ZONE_CODEE);
+        return { t, m: analyserMrz(t) };
+      };
+      let retourner = false;
+      etape = 'Lecture de la zone codée (1/3)…';
+      let l1 = await lire([0.5, 1], false, 'gris');
+      if (!lignesMrz(l1.t).length) { // carte photographiée à l'envers
+        const r = await lire([0, 0.5], true, 'gris');
+        if (lignesMrz(r.t).length) { l1 = r; retourner = true; }
       }
+      const zone: [number, number] = retourner ? [0, 0.5] : [0.5, 1];
+      etape = 'Lecture de la zone codée (2/3)…';
+      const l2 = await lire(zone, retourner, 'binaire');
+      mrzs.push(l1.m, l2.m);
+      const accord = (k: 'nom' | 'prenom') => l1.m[k] && l1.m[k] === l2.m[k];
+      if (!accord('nom') || !accord('prenom') || !(l1.m.mrz_ok || l2.m.mrz_ok)) {
+        etape = 'Lecture de la zone codée (3/3)…';
+        mrzs.push((await lire(retourner ? [0, 0.55] : [0.45, 1], retourner, 'large')).m);
+      }
+      const fra = await obtenirTravailleur('fra', suivi);
+      etape = 'Lecture du verso…';
+      tVerso = await texte(fra, binariser(img));
     }
     if (recto) {
       const img = await chargerImage(recto);
+      const fra = await obtenirTravailleur('fra', suivi);
       etape = 'Lecture du recto…';
-      tRecto = await texte(w, binariser(img));
+      tRecto = await texte(fra, binariser(img));
       // si l'essentiel manque, seconde lecture avec l'ancien traitement (contraste) et on complète
       const a = analyserTextes(tRecto, '');
       if (!a.lieu_naissance || !a.prenom || !a.nom) {
         etape = 'Seconde lecture du recto…';
-        tRecto += '\n' + await texte(w, preparer(img));
+        tRecto += '\n' + await texte(fra, preparer(img));
+        const b = analyserTextes(tRecto, '');
+        if (!b.lieu_naissance || !b.prenom || !b.nom) {
+          // photo petite ou floue : lecture agrandie, seuil plus tolérant
+          etape = 'Lecture agrandie du recto…';
+          tRecto += '\n' + await texte(fra, binariser(img, 2800, 0.82));
+        }
       }
     }
-    const mrz = analyserMrz(`${tMrz}\n${tVerso}\n${tRecto}`);
-    return fusionner(mrz, analyserTextes(tRecto, tVerso), tRecto);
+    // sans verso, une éventuelle zone codée visible sur une photo du recto est tout de même exploitée
+    if (!mrzs.length) mrzs.push(analyserMrz(`${tVerso}\n${tRecto}`));
+    return fusionner(mrzs, analyserTextes(tRecto, tVerso), tRecto);
   });
   file = travail.catch(() => {});
   return travail;

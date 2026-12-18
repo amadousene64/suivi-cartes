@@ -96,9 +96,9 @@ export function NouvelEnrolement() {
     setPersonnes((l) => (t === 'RAJOUT' ? l.map((p) => ({ ...p, role: 'CHARGE' as const })) : l.map((p, i) => ({ ...p, role: i === 0 ? 'ADHERENT' as const : 'CHARGE' as const }))));
   };
   const changer = (i: number, champs: Partial<PersonneSaisie>) => setPersonnes((l) => l.map((p, j) => (j === i
-    ? { ...p, ...champs, ocr: champs.ocr ?? (p.ocr ?? []).filter((k) => !(k in champs)) }
+    ? { ...p, ...champs, ocr: champs.ocr ?? (p.ocr ?? []).filter((k) => !(k in champs)), ocrDoute: champs.ocrDoute ?? (p.ocrDoute ?? []).filter((k) => !(k in champs)) }
     : p)));
-  const lu = (p: PersonneSaisie, champ: string) => (p.ocr?.includes(champ) ? 'ocr' : undefined);
+  const lu = (p: PersonneSaisie, champ: string) => (p.ocr?.includes(champ) ? (p.ocrDoute?.includes(champ) ? 'ocr doute' : 'ocr') : undefined);
 
   function verifier(): string | null {
     if (jourEnrolement > jour()) return "La date d'enrôlement est dans le futur.";
@@ -247,7 +247,7 @@ function CniPersonne({ personne: p, onChanger }: { personne: PersonneSaisie; onC
     });
     setBilan(b);
     const gardes = (a.ocr ?? []).filter((k) => !b.ocr.includes(k));
-    onChanger({ ...b.champs, ocr: [...gardes, ...b.ocr] });
+    onChanger({ ...b.champs, ocr: [...gardes, ...b.ocr], ocrDoute: [...(a.ocrDoute ?? []).filter((k) => gardes.includes(k)), ...b.doutes] });
   }
   useEffect(() => {
     if (verso?.blob) void lancer();

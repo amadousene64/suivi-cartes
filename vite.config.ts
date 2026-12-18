@@ -48,6 +48,11 @@ export default defineConfig({
           urlPattern: motifCdnOcr,
           handler: 'CacheFirst',
           options: { cacheName: 'ocr-cni', expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
+        }, {
+          // modèle OCR-B de la zone codée, servi par l'application (public/ocr/)
+          urlPattern: /\/ocr\/[^/]+\.traineddata$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'ocr-cni-modeles', expiration: { maxEntries: 5, maxAgeSeconds: 365 * 24 * 3600 }, cacheableResponse: { statuses: [200] } },
         }],
       },
     }),

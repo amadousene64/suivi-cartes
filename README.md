@@ -44,6 +44,10 @@ Repris de la v27 (`ocr-cni.js`, `cadrage.js`), mêmes algorithmes, dans `src/lib
   - Réclamation : prénom, nom, sexe, date et lieu de naissance, NIN (puis contrôle des doublons) ;
   - Enrôlement : « Lire sa CNI (facultatif) » par personne (photos de la CNI non gardées) ;
   - Recherche, Distribution, Mes cartes : **Scanner une CNI** cherche la carte par NIN, puis par nom.
+- **Précision** : la zone codée est lue avec un modèle dédié à sa police (OCR-B, `public/ocr/`), deux ou trois fois
+  sous des préparations d'image différentes, puis départagée par vote et confrontée au recto. Contrôles croisés :
+  chiffres de contrôle (date, sexe), année et sexe contenus dans le NIN, lieu de naissance rapproché des localités
+  du Sénégal. Un champ douteux est surligné en **orange** (« À vérifier en priorité »), les autres en jaune.
 - Tesseract.js (≈ 5 Mo) est téléchargé à la première lecture depuis jsDelivr (`VITE_OCR_CDN` pour un miroir),
   puis gardé en cache par l'application installée : la lecture marche ensuite **hors connexion**. Il est préchargé
   pour les agents, TSI et distributeurs dès qu'ils sont en ligne.

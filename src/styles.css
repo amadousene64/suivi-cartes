@@ -277,6 +277,7 @@ a.compteur:hover { border-color: var(--vert); }
 
 /* ── Lecture automatique des CNI ── */
 input.ocr, select.ocr { background: var(--ocr-fond); border-color: var(--ocr-trait); }
+input.ocr.doute, select.ocr.doute { background: var(--orange-clair); border: 2px solid var(--orange); }
 .prise-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; }
 .prise-actions .bouton.lien { font-size: 12px; padding: 0; }
 .lecture-cni { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
