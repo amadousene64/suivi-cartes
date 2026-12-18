@@ -232,9 +232,9 @@ export function redresser(img: HTMLImageElement, q: Quad, { largeurMax = 1400, p
   if (paysage && lh > lw) { coins = [q[3], q[0], q[1], q[2]]; [lw, lh] = [lh, lw]; } // rotation d'un quart de tour
   const e = Math.min(1, largeurMax / lw);
   const ow = Math.round(lw * e), oh = Math.round(lh * e);
-  // source réduite (≤ 2400 px) pour limiter la mémoire sur téléphone
+  // source réduite (≤ 3200 px) pour limiter la mémoire sur téléphone
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-  const ks = Math.min(1, 2400 / Math.max(W, H));
+  const ks = Math.min(1, 3200 / Math.max(W, H));
   const sc = document.createElement('canvas'); sc.width = Math.round(W * ks); sc.height = Math.round(H * ks);
   const sctx = sc.getContext('2d', { willReadFrequently: true })!; sctx.drawImage(img, 0, 0, sc.width, sc.height);
   const S = sctx.getImageData(0, 0, sc.width, sc.height), sd = S.data, sw = sc.width, sh = sc.height;

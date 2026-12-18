@@ -17,7 +17,7 @@ const origines = new Map<string, Origine>();
 const finaliser = (b: Blob) => reduire(b, 1600);
 
 async function traiter(fichier: Blob, paysage: boolean): Promise<PhotoLocale> {
-  const original = await reduire(fichier, 2400); // remet aussi la photo à l'endroit (EXIF)
+  const original = await reduire(fichier, 3200); // remet aussi la photo à l'endroit (EXIF) ; assez grand pour une carte prise de loin
   const c = await cadrerPiece(original, paysage);
   const id = uuid();
   origines.set(id, { original, quad: c.quad, cadree: !!c.quad });

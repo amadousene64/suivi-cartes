@@ -155,7 +155,7 @@ function rogner(img: Source, zone: [number, number], retourner = false) {
   const y0 = Math.round(H * zone[0]), h = Math.round(H * (zone[1] - zone[0]));
   const c = document.createElement('canvas'); c.width = W; c.height = h;
   const ctx = c.getContext('2d')!;
-  if (retourner) { ctx.translate(W, h); ctx.rotate(Math.PI); ctx.drawImage(img, 0, H - y0 - h, W, h, 0, 0, W, h); }
+  if (retourner) { ctx.translate(W, h); ctx.rotate(Math.PI); ctx.drawImage(img, 0, y0, W, h, 0, 0, W, h); }
   else ctx.drawImage(img, 0, y0, W, h, 0, 0, W, h);
   return c;
 }
@@ -321,16 +321,28 @@ function lev(a: string, b: string) {
  * chaque mot est remplacé par le mot du recto le plus proche (1 lettre d'écart, 2 pour les mots longs).
  * Ex. : zone codée « SEIE » / « AMADOUS », recto « SENE » / « AMADOU » → SENE / AMADOU.
  */
+function motsRecto(texteRecto: string) {
+  return [...new Set(sansAccents(texteRecto).toUpperCase().split(/[^A-Z'\-]+/).filter((m) => m.length >= 2 && !MOTS_CARTE.has(m)))];
+}
+/** Le mot du recto qui corrige ce mot de la zone codée : lettres remplacées (N lu J, I ou M à cause d'une
+ *  fissure) ou une lettre parasite en fin de mot (« AMADOUS » : le « < » lu S). Jamais de lettre ajoutée. */
+function correctionRecto(tok: string, mots: string[]) {
+  if (mots.includes(tok)) return tok;
+  const max = tok.length >= 7 ? 2 : 1;
+  let best: string | null = null, bd = 99;
+  for (const m of mots) {
+    const substitution = m.length === tok.length;
+    const finParasite = tok.length === m.length + 1 && tok.startsWith(m.slice(0, -1));
+    if (!substitution && !finParasite) continue;
+    const dd = lev(tok, m);
+    if (dd < bd) { bd = dd; best = m; }
+  }
+  return best && bd <= max ? best : null;
+}
 function corrigerParRecto(valeur: string, texteRecto: string) {
   if (!valeur || !texteRecto) return valeur;
-  const mots = [...new Set(sansAccents(texteRecto).toUpperCase().split(/[^A-Z'\-]+/).filter((m) => m.length >= 2 && !MOTS_CARTE.has(m)))];
-  return valeur.split(' ').map((tok) => {
-    if (mots.includes(tok)) return tok;
-    const max = tok.length >= 7 ? 2 : 1;
-    let best: string | null = null, bd = 99;
-    for (const m of mots) { if (Math.abs(m.length - tok.length) > max) continue; const dd = lev(tok, m); if (dd < bd) { bd = dd; best = m; } }
-    return best && bd <= max ? best : tok;
-  }).join(' ');
+  const mots = motsRecto(texteRecto);
+  return valeur.split(' ').map((tok) => correctionRecto(tok, mots) ?? tok).join(' ');
 }
 
 const LIBELLES_CARTE = ['DATE', 'NAISSANCE', 'DELIVRANCE', 'EXPIRATION', 'SEXE', 'TAILLE', 'LIEU', 'CENTRE', 'ENREGISTREMENT',
@@ -374,7 +386,12 @@ export function fusionner(mrzs: Mrz[], txt: Textes, texteRecto: string): Resulta
   const doutes = new Set<ResultatCni['a_verifier'][number]>();
   const n = (s: string | undefined) => sansAccents(s).toUpperCase().replace(/[^A-Z]/g, '');
   (['nom', 'prenom'] as const).forEach((k) => {
-    const vote = voter(mrzs.map((m) => m[k]));
+    // vote des lectures de la zone codée ; une lecture confirmée par un mot du recto compte double
+    const mots = motsRecto(texteRecto);
+    const lectures = mrzs.map((m) => m[k]).filter((x): x is string => !!x);
+    const vote = voter([...lectures, ...lectures.filter((x) => x.split(' ').every((t) => mots.includes(t)))]);
+    vote.total = lectures.length;
+    vote.voix = lectures.filter((x) => x === vote.valeur).length;
     const recto = txt[k];
     if (!vote.valeur) { if (recto) doutes.add(k); return; }
     const unanime = vote.total >= 2 && vote.voix === vote.total;
@@ -399,6 +416,14 @@ export function fusionner(mrzs: Mrz[], txt: Textes, texteRecto: string): Resulta
     (!out.date_naissance || nin.slice(4, 8) === out.date_naissance.slice(0, 4)) &&
     (!out.sexe || nin[0] === (out.sexe === 'MASCULIN' ? '1' : '2'));
   const candidats = [txt.nin_libelle, txt.nin_verso, ...mrzs.map((m) => m.nin)].filter((x): x is string => !!x);
+  // Date lue au recto seulement (pas de chiffre de contrôle) et NIN dont l'année n'en diffère que d'un chiffre
+  // (8 lu pour 9…) : l'année du NIN, imprimée en gros et lue plusieurs fois, l'emporte. La date reste à vérifier.
+  if (!date && out.date_naissance && candidats.length) {
+    const an = out.date_naissance.slice(0, 4), anNin = candidats[0].slice(4, 8);
+    if (an !== anNin && lev(an, anNin) === 1 && candidats.filter((c) => c.slice(4, 8) === anNin).length === candidats.length) {
+      out.date_naissance = anNin + out.date_naissance.slice(4);
+    }
+  }
   out.nin = candidats.find(coherent) ?? candidats[0] ?? '';
   if (out.nin && !coherent(out.nin)) doutes.add('nin');
   delete out.nin_libelle; delete out.nin_verso;
@@ -458,7 +483,16 @@ export async function lireCni(recto: Blob | null | undefined, verso: Blob | null
         const bas = rogner(img, zone, retourner);
         const c = mode === 'binaire' ? binariser(bas, 1400) : preparer(bas, [0, 1], mode === 'large' ? 1700 : 1200);
         const t = await texte(ocrb, c, ZONE_CODEE);
-        return { t, m: analyserMrz(t) };
+        const m = analyserMrz(t);
+        // la ligne « NIN » est juste au-dessus de la zone codée : cette lecture (chiffres seuls) la capte souvent
+        if (!m.nin) {
+          for (const l of t.split('\n')) {
+            if ((l.match(/</g) || []).length >= 2) continue;
+            const c = versChiffres(l.toUpperCase().replace(/^.*?N[I1]N/, '')).replace(/\D/g, '').match(/[12]\d{3}(?:19|20)\d{2}\d{5}/);
+            if (c && /N[I1]N/.test(l.toUpperCase())) { m.nin = c[0]; break; }
+          }
+        }
+        return { t, m };
       };
       let retourner = false;
       etape = 'Lecture de la zone codée (1/3)…';
@@ -478,13 +512,20 @@ export async function lireCni(recto: Blob | null | undefined, verso: Blob | null
       }
       const fra = await obtenirTravailleur('fra', suivi);
       etape = 'Lecture du verso…';
-      tVerso = await texte(fra, binariser(img));
+      tVerso = await texte(fra, binariser(retourner ? rogner(img, [0, 1], true) : img));
     }
     if (recto) {
-      const img = await chargerImage(recto);
+      let img: Source = await chargerImage(recto);
       const fra = await obtenirTravailleur('fra', suivi);
       etape = 'Lecture du recto…';
       tRecto = await texte(fra, binariser(img));
+      const lisible = (t: string) => { const a = analyserTextes(t, ''); return !!(a.prenom || a.nom || a.date_naissance); };
+      if (!lisible(tRecto)) {
+        // carte photographiée à l'envers
+        const retourne = rogner(img, [0, 1], true);
+        const t2 = await texte(fra, binariser(retourne));
+        if (lisible(t2)) { img = retourne; tRecto = t2; }
+      }
       // si l'essentiel manque, seconde lecture avec l'ancien traitement (contraste) et on complète
       const a = analyserTextes(tRecto, '');
       if (!a.lieu_naissance || !a.prenom || !a.nom) {
