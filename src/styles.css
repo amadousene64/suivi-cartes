@@ -200,8 +200,14 @@ a.compteur:hover { border-color: var(--vert); }
 .notification { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #e8ebf0; padding: 11px 4px; }
 .notification.nouvelle { font-weight: 600; }
 .notification small { display: block; color: var(--encre-2); font-weight: 400; }
-.recherche-grande { display: flex; gap: 10px; }
-.recherche-grande input { flex: 1; min-width: 0; }
+.recherche-grande { display: flex; flex-wrap: wrap; gap: 10px; }
+.recherche-grande input { flex: 1 1 280px; min-width: 0; }
+.recherche-grande > .bouton { flex: none; white-space: nowrap; }
+/* Téléphone : le champ prend toute la ligne, les boutons se partagent la suivante. */
+@media (max-width: 600px) {
+  .recherche-grande input { flex-basis: 100%; }
+  .recherche-grande > .bouton { flex: 1 1 0; justify-content: center; }
+}
 
 @media (max-width: 900px) {
   .cadre-app { grid-template-columns: minmax(0, 1fr); }

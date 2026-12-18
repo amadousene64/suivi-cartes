@@ -65,7 +65,7 @@ export function MesCartes() {
         </Carton>
       ) : (
         <>
-          <Segments valeur={onglet} onValeur={changerOnglet} options={[['REMISE_AGENT', 'Reçues – à remettre'], ['PRODUITE', 'Pas encore reçues'], ['REMISE_BENEFICIAIRE', 'Remises']]} />
+          <Segments valeur={onglet} onValeur={changerOnglet} options={[['PRODUITE', 'Pas encore reçues'], ['REMISE_AGENT', 'Reçues – à remettre'], ['REMISE_BENEFICIAIRE', 'Remises']]} />
           <Carton>
             <div className="grille">
               <ChampsFiltres filtres={filtres} onFiltres={(f) => { setFiltres((a) => ({ ...a, ...f })); setPage(0); selection.vider(); }} onScanner={scan.ouvrir} />
