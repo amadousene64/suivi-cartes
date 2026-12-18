@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b4627" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Thème posé avant le premier affichage (voir src/lib/theme.ts).
+      (function () {
+        var m = null;
+        try { m = localStorage.getItem('theme'); } catch (e) {}
+        var sombre = m === 'sombre' || (m !== 'clair' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = sombre ? 'sombre' : 'clair';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', sombre ? '#0e131a' : '#0b4627');
+      })();
+    </script>
     <link rel="icon" href="/icone-192.png" />
     <link rel="apple-touch-icon" href="/icone-192.png" />
     <title>SEN-CSU – Suivi des cartes</title>

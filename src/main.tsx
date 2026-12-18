@@ -8,9 +8,11 @@ import { App } from './App';
 import { Messages } from './composants/ui';
 import { ErreurApi } from './lib/api';
 import { FournisseurSession } from './lib/session';
+import { demarrerTheme } from './lib/theme';
 import './styles.css';
 
 registerSW({ immediate: true });
+demarrerTheme();
 
 const cache = new QueryClient({
   defaultOptions: {

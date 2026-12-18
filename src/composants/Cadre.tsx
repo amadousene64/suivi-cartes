@@ -1,3 +1,4 @@
+import { ChoixTheme, ThemesMobile } from './Theme';
 import { prechargerOcr } from '../lib/ocr/ocrCni';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -160,6 +161,7 @@ export function Cadre({ children }: { children: ReactNode }) {
         <div className="barre">
           <img className="logo" src="/icone-192.png" alt="" />
           <span className="titre">{titre}</span>
+          <ChoixTheme />
           <Cloche onOuvrir={() => setBoite(true)} />
           <span className="qui">{compte.nomComplet}<small>{ROLES[compte.role]}</small></span>
           <Bouton className="deconnexion" icone={<LogOut size={17} />} onClick={quitter}>Déconnexion</Bouton>
@@ -181,6 +183,7 @@ export function Cadre({ children }: { children: ReactNode }) {
         <Fenetre titre={compte.nomComplet} onFermer={() => setMenu(false)}
           pied={<Bouton icone={<LogOut size={17} />} onClick={() => { setMenu(false); quitter(); }}>Déconnexion</Bouton>}>
           <nav className="menu mobile"><Liens entrees={entrees} onChoix={() => setMenu(false)} />{installer}</nav>
+          <ThemesMobile />
         </Fenetre>
       )}
       {boite && <BoiteNotifications onFermer={() => setBoite(false)} />}
