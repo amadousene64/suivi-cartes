@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { FileDown, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
-import { Bouton, Carton, Choix, Lecture, Page, Saisie, Segments, Tableau, useAction, Vide } from '../composants/ui';
+import { Bouton, Carton, Choix, Lecture, Page, Saisie, Segments, Tableau, Telephone, useAction, Vide } from '../composants/ui';
 import { api } from '../lib/api';
 import type { Decharge } from '../lib/decharges';
 import { date, jour, pluriel } from '../lib/format';
@@ -43,7 +43,7 @@ export default function Decharges() {
             <Tableau lignes={f.lignes} cle={(l) => `${l.code}${l.numeroCarte}${l.date}`} vide="" colonnes={[
               { titre: 'Bénéficiaire', principale: true, cellule: (l) => <b>{l.nomComplet}</b> },
               { titre: 'Code', cellule: (l) => l.code ?? l.numeroCarte },
-              { titre: 'Téléphone', cellule: (l) => l.telephone },
+              { titre: 'Téléphone', cellule: (l) => <Telephone numero={l.telephone} /> },
               { titre: 'Commune', cellule: (l) => l.commune },
               { titre: 'Date', cellule: (l) => date(l.date) },
             ]} />

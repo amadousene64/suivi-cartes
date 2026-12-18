@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EtatCarte, FicheCarte } from '../composants/cartes';
-import { Bouton, Carton, Encart, Lecture, Page, Pastille, Photo, Saisie, useAction } from '../composants/ui';
+import { Bouton, Carton, Encart, Lecture, Page, Pastille, Photo, Saisie, Telephone, useAction } from '../composants/ui';
 import { api } from '../lib/api';
 import { date, dateHeure, FORMULAIRES, STATUTS_LIGNE, STATUTS_RECLAMATION } from '../lib/format';
 import { useProfil } from '../lib/session';
@@ -81,7 +81,7 @@ function PersonneReclamee({ p, candidates, decision, onDecision }: {
             <p className="discret">
               {p.dateNaissance && `${p.sexe === 'F' ? 'Née' : 'Né'} le ${date(p.dateNaissance)}`}{p.lieuNaissance && ` à ${p.lieuNaissance}`}
               {p.numeroPiece && ` · ${p.typePiece === 'CNI' ? 'CNI' : p.typePiece === 'EXTRAIT_DE_NAISSANCE' ? 'Extrait' : 'Pièce'} n° ${p.numeroPiece}`}
-              {p.codeImmatriculation && ` · ${p.codeImmatriculation}`}{p.telephone && ` · Tél : ${p.telephone}`}
+              {p.codeImmatriculation && ` · ${p.codeImmatriculation}`}{p.telephone && <> · <Telephone numero={p.telephone} /></>}
             </p>
             {p.motif && <p className="discret">Motif : {p.motif}</p>}
           </div>

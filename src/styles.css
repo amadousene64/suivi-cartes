@@ -260,3 +260,50 @@ input.ocr, select.ocr { background: #fff7cc; border-color: #d9a900; }
 .cadrage circle { fill: #fff; stroke: #1c8c54; stroke-width: 3px; vector-effect: non-scaling-stroke; cursor: grab; }
 .cnis { display: grid; gap: 10px; border: 1px dashed var(--trait); border-radius: 10px; padding: 10px 12px; }
 .cnis > summary { cursor: pointer; font-weight: 600; }
+
+/* ── Numéros de téléphone cliquables ── */
+.telephone { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; vertical-align: middle; }
+.telephone .appel { display: inline-flex; align-items: center; gap: 7px; color: var(--vert); font-weight: 600; text-decoration: none; padding: 5px 12px 5px 9px; border-radius: 20px; background: var(--vert-clair); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.telephone .appel:hover { text-decoration: underline; }
+.telephone .whatsapp { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #128c4a; border: 1px solid var(--trait); background: var(--blanc); }
+
+/* ── Lisibilité sur téléphone et tablette : textes plus grands, zones d'appui d'au moins 44 px ── */
+@media (max-width: 900px) {
+  body { font-size: 16.5px; line-height: 1.55; }
+  h1 { font-size: 25px; }
+  h2 { font-size: 19px; }
+  h3 { font-size: 17px; }
+  .discret, .tete-page p { font-size: 15.5px; }
+  .barre .titre { font-size: 17.5px; }
+  .barre svg { width: 26px; height: 26px; }
+  .champ { font-size: 15.5px; gap: 6px; }
+  .bouton { min-height: 46px; padding: 10px 16px; font-size: 16px; }
+  .bouton svg { width: 20px; height: 20px; }
+  .bouton.lien { min-height: 0; }
+  .segments button { font-size: 15.5px; padding: 10px; min-height: 46px; }
+  .pastille { font-size: 14px; padding: 3px 11px; }
+  .encart { font-size: 15.5px; }
+  .compteur span { font-size: 15px; }
+  .compteur strong { font-size: 28px; }
+  .details { gap: 14px 22px; }
+  .details dt { font-size: 14.5px; }
+  .details dd { font-size: 17.5px; font-weight: 500; }
+  .parcours small { font-size: 15px; }
+  .tableau { font-size: 16px; }
+  .tableau tr { padding: 14px 16px; gap: 7px; }
+  .tableau td::before { font-size: 15px; }
+  .tableau td.principale { font-size: 17.5px; }
+  .photo.petite { width: 44px; height: 44px; font-size: 15px; }
+  .onglets-bas a, .onglets-bas button { font-size: 13px; padding: 8px 2px; gap: 3px; }
+  .onglets-bas svg { width: 26px; height: 26px; }
+  .menu.mobile a { font-size: 17px; padding: 13px 12px; }
+  .menu.mobile a svg { width: 22px; height: 22px; }
+  input[type='checkbox'], input[type='radio'] { width: 22px; height: 22px; }
+  .fenetre h2 { font-size: 19px; }
+  .prise { font-size: 14.5px; }
+  .prise-actions, .prise-actions .bouton.lien { font-size: 14px; }
+  .lecture-cni { font-size: 15.5px; }
+  .telephone .appel { font-size: 17px; padding: 8px 14px 8px 11px; }
+  .telephone .whatsapp { width: 42px; height: 42px; }
+  .message { font-size: 16px; }
+}

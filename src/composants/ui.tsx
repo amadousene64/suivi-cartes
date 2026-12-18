@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { LoaderCircle, X } from 'lucide-react';
+import { LoaderCircle, MessageCircle, Phone, X } from 'lucide-react';
 import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
@@ -307,5 +307,42 @@ export function Photo({ id, nom, taille = 'petite' }: { id: string | null; nom: 
       </button>
       {agrandie && <Fenetre titre={nom} onFermer={() => setAgrandie(false)}><img className="pleine" src={adresse} alt={`Photo de ${nom}`} /></Fenetre>}
     </>
+  );
+}
+
+/** Numéro au format international (+221 pour un numéro sénégalais à 9 chiffres), ou null s'il est inexploitable. */
+export function numeroInternational(brut: string | null | undefined): string | null {
+  let n = String(brut ?? '').replace(/[^\d+]/g, '');
+  if (n.startsWith('00')) n = '+' + n.slice(2);
+  if (/^\d{9}$/.test(n)) n = '+221' + n;
+  else if (/^221\d{9}$/.test(n)) n = '+' + n;
+  return /^\+\d{8,15}$/.test(n) ? n : null;
+}
+
+/** « +221 77 716 83 09 » */
+function formaterNumero(n: string) {
+  const m = n.match(/^\+221(\d{2})(\d{3})(\d{2})(\d{2})$/);
+  return m ? `+221 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : n;
+}
+
+/**
+ * Numéro de téléphone cliquable : un appui lance l'appel ; l'icône voisine ouvre la discussion WhatsApp.
+ * Un numéro inexploitable est affiché tel quel.
+ */
+export function Telephone({ numero, whatsapp = true }: { numero: string | null | undefined; whatsapp?: boolean }) {
+  if (!numero) return null;
+  const n = numeroInternational(numero);
+  if (!n) return <span>{numero}</span>;
+  return (
+    <span className="telephone">
+      <a href={`tel:${n}`} className="appel" aria-label={`Appeler le ${formaterNumero(n)}`} onClick={(e) => e.stopPropagation()}>
+        <Phone size={17} aria-hidden="true" />{formaterNumero(n)}
+      </a>
+      {whatsapp && (
+        <a href={`https://wa.me/${n.slice(1)}`} target="_blank" rel="noopener noreferrer" className="whatsapp" aria-label={`Écrire sur WhatsApp au ${formaterNumero(n)}`} title="WhatsApp" onClick={(e) => e.stopPropagation()}>
+          <MessageCircle size={18} aria-hidden="true" />
+        </a>
+      )}
+    </span>
   );
 }

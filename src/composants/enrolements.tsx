@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { date, TYPES_ENROLEMENT } from '../lib/format';
 import type { DossierEnrolement } from '../lib/types';
-import { Fenetre, Pastille, Photo, Tableau } from './ui';
+import { Fenetre, Pastille, Photo, Tableau, Telephone } from './ui';
 
 export function EtatEnrolement({ d }: { d: DossierEnrolement }) {
   const { nbProduites: n, nbPersonnes: t } = d.enrolement;
@@ -30,7 +30,7 @@ export function TableauEnrolements({ dossiers, avecAgent, actions }: { dossiers:
               <Photo id={p.photoId} nom={`${p.prenom} ${p.nom}`} taille="grande" />
               <div className="pile">
                 <div><b>{p.prenom} {p.nom}</b> <Pastille ton="bleu">{p.role === 'ADHERENT' ? 'Adhérent' : p.lien}</Pastille> <Pastille ton={p.produite ? 'vert' : 'orange'}>{p.produite ? `Produite – ${p.codeImmatriculation}` : 'À produire'}</Pastille></div>
-                <p className="discret">{p.sexe === 'F' ? 'Née' : 'Né'} le {date(p.dateNaissance)}{p.nin && ` · pièce ${p.nin}`}{p.telephone && ` · ${p.telephone}`}</p>
+                <p className="discret">{p.sexe === 'F' ? 'Née' : 'Né'} le {date(p.dateNaissance)}{p.nin && ` · pièce ${p.nin}`}{p.telephone && <> · <Telephone numero={p.telephone} /></>}</p>
               </div>
             </div>
           ))}

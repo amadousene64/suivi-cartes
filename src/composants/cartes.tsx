@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
 import { date, dateHeure, pluriel, STATUTS_CARTE } from '../lib/format';
 import type { Carte, Fiche, Groupe } from '../lib/types';
-import { Bouton, Choix, Encart, Fenetre, Lecture, Pastille, Photo, Saisie, Segments, Tableau, Vide, type Colonne } from './ui';
+import { Bouton, Choix, Encart, Fenetre, Lecture, Pastille, Photo, Saisie, Segments, Tableau, Telephone, Vide, type Colonne } from './ui';
 
 // ── Filtres ──
 
@@ -149,9 +149,9 @@ export function FicheCarte({ id, onFermer }: { id: string; onFermer: () => void 
                   {([
                     ['Code immatriculation', c.codeImmatriculation], ['N° de carte', c.numeroCarte], ['N° adhésion', codeFamille],
                     ['Né(e) le', date(c.dateNaissance)], ['Sexe', c.sexe === 'F' ? 'Féminin' : c.sexe === 'M' ? 'Masculin' : null],
-                    ['CNI', nin], ['Téléphone', c.telephone], ['Qualité', c.qualite], ['Commune', c.commune], ['Adresse', c.adresse],
+                    ['CNI', nin], ['Téléphone', c.telephone ? <Telephone numero={c.telephone} /> : null], ['Qualité', c.qualite], ['Commune', c.commune], ['Adresse', c.adresse],
                     ['Enregistré(e) le', date(c.dateEnregistrement)], ['Agent de saisie', c.saisiePar],
-                  ] as const).filter(([, v]) => v && v !== '—').map(([t, v]) => <div key={t}><dt>{t}</dt><dd>{v}</dd></div>)}
+                  ] as [string, ReactNode][]).filter(([, v]) => v && v !== '—').map(([t, v]) => <div key={t}><dt>{t}</dt><dd>{v}</dd></div>)}
                 </dl>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileUp, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
-import { Bouton, Carton, Choix, Confirmation, Encart, Fenetre, Lecture, Page, Pastille, Saisie, Tableau, useAction, useMessage } from '../composants/ui';
+import { Bouton, Carton, Choix, Confirmation, Encart, Fenetre, Lecture, Page, Pastille, Saisie, Tableau, Telephone, useAction, useMessage } from '../composants/ui';
 import { api } from '../lib/api';
 import { pluriel, ROLES } from '../lib/format';
 import { useProfil } from '../lib/session';
@@ -66,7 +66,7 @@ export default function Utilisateurs() {
               cle={(c) => c.id} vide="Aucun utilisateur." colonnes={[
                 { titre: 'Nom', principale: true, cellule: (c) => <span><b>{c.nomComplet}</b><small>{c.identifiant}</small></span> },
                 { titre: 'Rôle', cellule: (c) => (c.role === 'CARTES_AGENT' ? (c.typeAgent === 'BUREAU' ? 'Agent de bureau' : 'Agent de promotion') : ROLES[c.role]) },
-                { titre: 'Téléphone', cellule: (c) => c.telephone ?? '—' },
+                { titre: 'Téléphone', cellule: (c) => (c.telephone ? <Telephone numero={c.telephone} /> : '—') },
                 { titre: 'Zone', cellule: (c) => c.zone ?? '—' },
                 { titre: 'Feuille Excel', cellule: (c) => c.nomFeuille ?? '—' },
                 { titre: 'État', cellule: (c) => <span>{!c.actif ? <Pastille ton="rouge">Désactivé</Pastille> : c.motDePasseAChanger ? <Pastille ton="orange">Jamais connecté</Pastille> : <Pastille ton="vert">Actif</Pastille>}{c.indisponible && <> <Pastille ton="orange">Indisponible</Pastille></>}</span> },
