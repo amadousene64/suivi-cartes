@@ -1,7 +1,7 @@
 import { Crop, LoaderCircle, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent as EvPointeur } from 'react';
 import type { PhotoLocale } from '../lib/horsLigne';
-import { reduire, uuid } from '../lib/images';
+import { memoireFaible, reduire, respirer, uuid } from '../lib/images';
 import { cadrerPiece, chargerImage, redresser, versBlob, type Point, type Quad } from '../lib/ocr/cadrage';
 import { lireCni, type ResultatCni } from '../lib/ocr/ocrCni';
 import { estPdf, pdfEnImages } from '../lib/ocr/pdf';
@@ -18,7 +18,9 @@ const origines = new Map<string, Origine>();
 const finaliser = (b: Blob) => reduire(b, 1600);
 
 async function traiter(fichier: Blob, paysage: boolean): Promise<PhotoLocale> {
-  const original = await reduire(fichier, 3200); // remet aussi la photo à l'endroit (EXIF) ; assez grand pour une carte prise de loin
+  await respirer(); // le sablier s'affiche avant le traitement
+  // remet aussi la photo à l'endroit (EXIF) ; assez grand pour une carte prise de loin, moins sur petite mémoire
+  const original = await reduire(fichier, memoireFaible() ? 2400 : 3200);
   const c = await cadrerPiece(original, paysage);
   const id = uuid();
   origines.set(id, { original, quad: c.quad, cadree: !!c.quad });

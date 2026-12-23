@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { PhotoLocale } from '../lib/horsLigne';
-import { reduire, uuid } from '../lib/images';
+import { reduire, respirer, uuid } from '../lib/images';
 import { useAdresseImage, useMessage, usePhoto } from './ui';
 import { ZonePrise } from './ZonePrise';
 
@@ -18,6 +18,7 @@ export function PrisePhoto({ libelle, requis, valeur, onValeur }: {
     if (!fichier) return;
     setEnCours(true);
     try {
+      await respirer();
       onValeur({ id: uuid(), blob: await reduire(fichier) });
     } catch (e) {
       message((e as Error).message, true);

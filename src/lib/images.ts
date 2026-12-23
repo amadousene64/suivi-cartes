@@ -1,8 +1,43 @@
+/** Laisse le navigateur afficher (sablier…) avant un traitement lourd. */
+export const respirer = () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+
+/** Téléphone à petite mémoire (≤ 3 Go) : on traite des images moins grandes. */
+export const memoireFaible = () => ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
+
+function dimensions(fichier: Blob) {
+  return new Promise<[number, number]>((ok, ko) => {
+    const url = URL.createObjectURL(fichier);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); ok([img.naturalWidth, img.naturalHeight]); };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('illisible')); };
+    img.src = url;
+  });
+}
+
+/**
+ * Décode l'image déjà réduite quand c'est possible : une photo de 50 Mpx décodée en taille réelle occupe
+ * 200 Mo et peut bloquer un téléphone modeste.
+ */
+async function decoder(fichier: Blob, cote: number): Promise<ImageBitmap> {
+  try {
+    const [w, h] = await dimensions(fichier); // dimensions affichées (orientation EXIF comprise)
+    const e = Math.min(1, cote / Math.max(w, h));
+    if (e < 0.75) {
+      const b = await createImageBitmap(fichier, { imageOrientation: 'from-image', resizeWidth: Math.round(w * e), resizeHeight: Math.round(h * e), resizeQuality: 'high' });
+      // garde-fou : certaines versions appliquent la réduction avant la rotation EXIF
+      if ((b.width > b.height) === (w > h) || Math.abs(w - h) < 2) return b;
+      b.close();
+      return createImageBitmap(fichier, { imageOrientation: 'from-image', resizeWidth: Math.round(h * e), resizeHeight: Math.round(w * e), resizeQuality: 'high' });
+    }
+  } catch { /* décodage classique ci-dessous */ }
+  return createImageBitmap(fichier, { imageOrientation: 'from-image' });
+}
+
 /** Réduit une photo avant l'envoi : les téléphones produisent des images de plusieurs mégaoctets. */
 export async function reduire(fichier: Blob, cote = 1280): Promise<Blob> {
   let image: ImageBitmap;
   try {
-    image = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+    image = await decoder(fichier, cote);
   } catch {
     throw new Error("Cette image n'est pas lisible : choisissez une photo JPEG ou PNG.");
   }
