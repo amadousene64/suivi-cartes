@@ -1,10 +1,10 @@
-import { Camera, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import type { PhotoLocale } from '../lib/horsLigne';
 import { reduire, uuid } from '../lib/images';
 import { useAdresseImage, useMessage, usePhoto } from './ui';
+import { ZonePrise } from './ZonePrise';
 
-/** Appareil photo ou galerie, au choix du téléphone. La photo est réduite tout de suite. */
+/** Appareil photo (ou galerie). La photo est réduite tout de suite. */
 export function PrisePhoto({ libelle, requis, valeur, onValeur }: {
   libelle: string; requis?: boolean; valeur: PhotoLocale | null; onValeur: (p: PhotoLocale | null) => void;
 }) {
@@ -29,12 +29,8 @@ export function PrisePhoto({ libelle, requis, valeur, onValeur }: {
   return (
     <div className="prise">
       <span>{libelle}{requis && <b className="requis"> *</b>}</span>
-      <div className={vue ? 'vue pleine-vue' : 'vue'}>
-        {vue ? <img src={vue} alt={libelle} /> : enCours ? <LoaderCircle className="tourne" /> : <span><Camera size={26} /><br />Prendre ou choisir</span>}
-        <input type="file" accept="image/*" aria-label={`${libelle}${vue ? ' : remplacer' : ''}`}
-          onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} />
-      </div>
-      {valeur && <button type="button" className="bouton lien" onClick={() => onValeur(null)}>Retirer</button>}
+      <ZonePrise libelle={libelle} vue={vue} enCours={enCours} onFichier={(f) => void choisir(f)}
+        actions={valeur && <button type="button" className="bouton lien" onClick={() => onValeur(null)}>Retirer</button>} />
     </div>
   );
 }

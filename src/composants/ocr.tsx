@@ -1,4 +1,4 @@
-import { Camera, Crop, LoaderCircle, ScanLine } from 'lucide-react';
+import { Crop, LoaderCircle, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent as EvPointeur } from 'react';
 import type { PhotoLocale } from '../lib/horsLigne';
 import { reduire, uuid } from '../lib/images';
@@ -6,6 +6,7 @@ import { cadrerPiece, chargerImage, redresser, versBlob, type Point, type Quad }
 import { lireCni, type ResultatCni } from '../lib/ocr/ocrCni';
 import { estPdf, pdfEnImages } from '../lib/ocr/pdf';
 import { Bouton, Fenetre, useAdresseImage, useMessage, usePhoto } from './ui';
+import { ZonePrise } from './ZonePrise';
 import type { ReactNode } from 'react';
 
 /* ───────── Photos de pièces : cadrage automatique, ajustement, PDF ───────── */
@@ -76,18 +77,13 @@ export function PrisePiece({ libelle, valeur, onValeur, paysage, onPageSuivante 
   return (
     <div className="prise">
       <span>{libelle}</span>
-      <div className={vue ? 'vue pleine-vue' : 'vue'}>
-        {enCours ? <LoaderCircle className="tourne" /> : vue ? <img src={vue} alt={libelle} /> : <span><Camera size={26} /><br />Photo ou PDF</span>}
-        <input type="file" accept="image/*,application/pdf" aria-label={`${libelle}${vue ? ' : remplacer' : ''}`}
-          onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} />
-      </div>
-      {valeur && (
-        <div className="prise-actions">
+      <ZonePrise libelle={libelle} vue={vue} enCours={enCours} pdf onFichier={(f) => void choisir(f)} actions={valeur && (
+        <>
           {origine && <span className={origine.cadree ? 'pastille vert' : 'pastille orange'}>{origine.cadree ? 'Cadrée' : 'Non cadrée'}</span>}
           {origine && <button type="button" className="bouton lien" onClick={() => setAjuster(true)}><Crop size={14} /> Ajuster</button>}
           <button type="button" className="bouton lien" onClick={() => onValeur(null)}>Retirer</button>
-        </div>
-      )}
+        </>
+      )} />
       {ajuster && origine && <FenetreCadrage original={origine.original} quad={origine.quad} onFermer={() => setAjuster(false)} onValider={recadrer} />}
     </div>
   );

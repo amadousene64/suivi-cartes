@@ -222,7 +222,8 @@ a.compteur:hover { border-color: var(--vert); }
 .prise .vue:focus-within { outline: 2px solid var(--vert); outline-offset: 2px; }
 .prise .vue.pleine-vue { border-style: solid; border-color: var(--vert); }
 .prise .vue img { width: 100%; height: 100%; object-fit: cover; }
-.prise input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.prise .vue input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.prise .galerie { justify-self: start; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 2px 0; min-height: 0; }
 .decisions { display: flex; gap: 8px; flex-wrap: wrap; }
 .decisions label { display: flex; gap: 8px; align-items: center; border: 1px solid var(--trait); padding: 8px 12px; border-radius: 8px; cursor: pointer; }
 .decisions label:has(:checked) { border-color: var(--vert); background: var(--vert-clair); font-weight: 600; }
@@ -333,6 +334,7 @@ input.ocr.doute, select.ocr.doute { background: var(--orange-clair); border: 2px
   input[type='checkbox'], input[type='radio'] { width: 22px; height: 22px; }
   .fenetre h2 { font-size: 19px; }
   .prise { font-size: 14.5px; }
+  .prise .galerie { font-size: 14.5px; min-height: 34px; }
   .prise-actions, .prise-actions .bouton.lien { font-size: 14px; }
   .lecture-cni { font-size: 15.5px; }
   .telephone .appel { font-size: 17px; padding: 8px 14px 8px 11px; }
