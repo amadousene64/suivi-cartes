@@ -77,7 +77,7 @@ export function PrisePiece({ libelle, valeur, onValeur, paysage, onPageSuivante 
   }
 
   return (
-    <div className="prise">
+    <div className="prise piece">
       <span>{libelle}</span>
       <ZonePrise libelle={libelle} vue={vue} enCours={enCours} pdf onFichier={(f) => void choisir(f)} actions={valeur && (
         <>

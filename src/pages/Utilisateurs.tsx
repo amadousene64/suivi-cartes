@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Download, FileUp, UserPlus, Users } from 'lucide-react';
+import { Download, FileUp, KeyRound, Trash2, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Bouton, Carton, Choix, Confirmation, Encart, Fenetre, Lecture, Page, Pastille, Saisie, Tableau, Telephone, useAction, useMessage } from '../composants/ui';
 import { api } from '../lib/api';
@@ -33,6 +33,10 @@ export default function Utilisateurs() {
   const [edite, setEdite] = useState<Compte | 'nouveau'>();
   const [serie, setSerie] = useState<Demande[]>();
   const [aReinitialiser, setAReinitialiser] = useState<Compte>();
+  const [aSupprimer, setASupprimer] = useState<Compte>();
+  const [identifiants, setIdentifiants] = useState(false);
+  const supprimer = useAction((c: Compte) => api.supprimer(`/utilisateurs/${c.id}`),
+    () => { const nom = aSupprimer?.nomComplet; setASupprimer(undefined); return `Compte de ${nom} supprimé.`; });
   const requete = useQuery({ queryKey: ['utilisateurs'], queryFn: () => api.lire<Compte[]>('/utilisateurs') });
   const reinitialiser = useAction((id: string) => api.poster<{ motDePasse: string }>(`/utilisateurs/${id}/reinitialisation`),
     (r) => { setAReinitialiser(undefined); return `Mot de passe provisoire : « ${r.motDePasse} ». Il devra être changé à la connexion.`; });
@@ -52,6 +56,7 @@ export default function Utilisateurs() {
           <input type="file" hidden accept=".xlsx,.xls,.csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) lire.mutate(f); e.target.value = ''; }} />
         </label>
         <Bouton icone={<Download size={17} />} onClick={() => modele.mutate(undefined)}>Modèle</Bouton>
+        <Bouton icone={<KeyRound size={17} />} onClick={() => setIdentifiants(true)}>Identifiants</Bouton>
         <Bouton variante="plein" icone={<UserPlus size={17} />} onClick={() => setEdite('nouveau')}>Nouvel utilisateur</Bouton>
       </>
     )}>
@@ -70,7 +75,7 @@ export default function Utilisateurs() {
                 { titre: 'Zone', cellule: (c) => c.zone ?? '—' },
                 { titre: 'Feuille Excel', cellule: (c) => c.nomFeuille ?? '—' },
                 { titre: 'État', cellule: (c) => <span>{!c.actif ? <Pastille ton="rouge">Désactivé</Pastille> : c.motDePasseAChanger ? <Pastille ton="orange">Jamais connecté</Pastille> : <Pastille ton="vert">Actif</Pastille>}{c.indisponible && <> <Pastille ton="orange">Indisponible</Pastille></>}</span> },
-                ...(admin ? [{ titre: '', cellule: (c: Compte) => <span className="actions"><Bouton onClick={() => setEdite(c)}>Modifier</Bouton><Bouton variante="lien" onClick={() => setAReinitialiser(c)}>Réinitialiser le mot de passe</Bouton></span> }] : []),
+                ...(admin ? [{ titre: '', cellule: (c: Compte) => <span className="actions"><Bouton onClick={() => setEdite(c)}>Modifier</Bouton><Bouton variante="lien" onClick={() => setAReinitialiser(c)}>Réinitialiser le mot de passe</Bouton><Bouton variante="lien" className="rouge" icone={<Trash2 size={15} />} onClick={() => setASupprimer(c)}>Supprimer</Bouton></span> }] : []),
               ]} />
           )}
         </Lecture>
@@ -78,6 +83,19 @@ export default function Utilisateurs() {
       {edite && <FenetreCompte compte={edite === 'nouveau' ? undefined : edite} onFermer={() => setEdite(undefined)}
         onCree={(c) => { setEdite(undefined); message(`Compte créé : ${c.compte.identifiant} / « ${c.motDePasse} ».${c.cartesRattachees ? ` ${c.cartesRattachees} carte(s) rattachée(s).` : ''}`); }} />}
       {serie && <FenetreSerie demandes={serie} onFermer={() => setSerie(undefined)} />}
+      {identifiants && <FenetreIdentifiants onFermer={() => setIdentifiants(false)} />}
+      {aSupprimer && (
+        <Confirmation titre="Supprimer le compte" action="Supprimer définitivement" danger enCours={supprimer.isPending}
+          onConfirmer={() => supprimer.mutate(aSupprimer)} onFermer={() => setASupprimer(undefined)}>
+          <p>Le compte de <b>{aSupprimer.nomComplet}</b> ({aSupprimer.identifiant}, {ROLES[aSupprimer.role]}) sera supprimé : il ne pourra plus se connecter. Cette action est définitive.</p>
+          <ul className="discret">
+            <li>L'historique (réclamations, enrôlements, journal) garde son nom.</li>
+            {aSupprimer.role === 'CARTES_TSI' && <li>Ses réclamations en cours seront réparties entre les autres TSI.</li>}
+            {aSupprimer.role === 'CARTES_AGENT' && <li>Impossible s'il a encore des cartes en main ; ses cartes pas encore reçues redeviendront « sans agent ».</li>}
+          </ul>
+          <p className="discret">Pour une absence temporaire, préférez « Modifier » puis décocher « Compte actif ».</p>
+        </Confirmation>
+      )}
       {aReinitialiser && (
         <Confirmation titre="Réinitialiser le mot de passe" action="Réinitialiser" enCours={reinitialiser.isPending} onConfirmer={() => reinitialiser.mutate(aReinitialiser.id)} onFermer={() => setAReinitialiser(undefined)}>
           <p><b>{aReinitialiser.nomComplet}</b> sera déconnecté de tous ses appareils et devra choisir un nouveau mot de passe.</p>
@@ -152,6 +170,30 @@ function FenetreSerie({ demandes, onFermer }: { demandes: Demande[]; onFermer: (
           </div>
         </div>
       ))}
+    </Fenetre>
+  );
+}
+
+/**
+ * Identifiants de connexion à remettre aux utilisateurs : tous, ou un type de compte. Les mots de passe sont
+ * chiffrés : le fichier n'indique que le mot de passe initial, pour les comptes qui ne l'ont pas encore changé.
+ */
+function FenetreIdentifiants({ onFermer }: { onFermer: () => void }) {
+  const [role, setRole] = useState('');
+  const telecharger = useAction(() => api.telecharger('/utilisateurs/identifiants', role ? { role } : undefined), () => { onFermer(); return 'Identifiants téléchargés.'; });
+  return (
+    <Fenetre titre="Télécharger les identifiants" onFermer={onFermer} pied={
+      <>
+        <Bouton onClick={onFermer}>Annuler</Bouton>
+        <Bouton variante="plein" icone={<Download size={17} />} enCours={telecharger.isPending} onClick={() => telecharger.mutate(undefined)}>Télécharger (Excel)</Bouton>
+      </>
+    }>
+      <Choix libelle="Comptes" vide="Tous les comptes" valeur={role} onValeur={setRole} options={ROLES_CARTES} />
+      <Encart ton="orange">
+        Document confidentiel, à remettre en main propre. Les mots de passe sont chiffrés et ne peuvent être relus : le fichier indique le
+        mot de passe initial des comptes qui ne l'ont pas encore changé, et « personnel » pour les autres. Pour un oubli, utilisez
+        « Réinitialiser le mot de passe ».
+      </Encart>
     </Fenetre>
   );
 }

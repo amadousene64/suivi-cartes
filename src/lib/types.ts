@@ -1,6 +1,6 @@
 export type Role = 'ADMIN' | 'CARTES_SUPERVISEUR' | 'CARTES_DISTRIBUTION' | 'CARTES_AGENT' | 'CARTES_TSI';
 export type StatutCarte = 'PRODUITE' | 'REMISE_AGENT' | 'REMISE_BENEFICIAIRE';
-export type StatutReclamation = 'NON_AFFECTEE' | 'EN_ATTENTE' | 'EN_COURS' | 'TRAITEE';
+export type StatutReclamation = 'NON_AFFECTEE' | 'EN_ATTENTE' | 'EN_COURS' | 'TRAITEE' | 'REJETEE';
 export type StatutLigne = 'A_TRAITER' | 'RETROUVE_PRODUITE' | 'NON_RETROUVE' | 'CARTE_RECUE';
 export type EtatReception = 'ATTENDUE' | 'RECUE' | 'MANQUANTE';
 export type StatutReceptionLot = 'A_RECEPTIONNER' | 'COMPLET' | 'INCOMPLET';
@@ -137,6 +137,9 @@ export interface Reclamation {
   nbRetrouves: number;
   nbNonRetrouves: number;
   dateTraitement: string | null;
+  /** Rejet (statut REJETEE) : motif transmis à l'agent, et qui a rejeté. */
+  motifRejet: string | null;
+  rejetePar: string | null;
   vueParAgent: boolean;
   adhesionPayee: boolean | null;
   dateAdhesion: string | null;

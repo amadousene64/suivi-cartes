@@ -116,6 +116,6 @@ export async function pvReceptionPdf(pv: PvReception) {
     pdf.addPage();
     y = 20;
   }
-  pdf.text('Signature de l\'agent de distribution', 14, y).text('Visa du chef de service', 112, y);
+  pdf.text('Signature de l\'agent de distribution', 14, y).text('Visa du superviseur', 112, y);
   pdf.save(`pv-reception-${pv.fichier.replace(/\.[^.]+$/, '')}.pdf`);
 }

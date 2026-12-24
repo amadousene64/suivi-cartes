@@ -22,7 +22,7 @@ export const initiales = (nom: string) =>
 
 export const ROLES: Record<Role, string> = {
   ADMIN: 'Administrateur',
-  CARTES_SUPERVISEUR: 'Chef de service',
+  CARTES_SUPERVISEUR: 'Superviseur',
   CARTES_DISTRIBUTION: 'Agent de distribution',
   CARTES_AGENT: 'Agent',
   CARTES_TSI: 'TSI',
@@ -47,6 +47,7 @@ export const STATUTS_RECLAMATION: Record<StatutReclamation, [string, Ton]> = {
   EN_ATTENTE: ['En attente', 'orange'],
   EN_COURS: ['En cours', 'bleu'],
   TRAITEE: ['Traitée', 'vert'],
+  REJETEE: ['Rejetée', 'rouge'],
 };
 
 export const STATUTS_LIGNE: Record<StatutLigne, [string, Ton]> = {
@@ -76,3 +77,6 @@ export const SOURCES_ADHERENT: Record<string, string> = {
 };
 
 export const LIENS = ['Époux', 'Épouse', 'Fils', 'Fille', 'Père', 'Mère', 'Frère', 'Sœur', 'Neveu', 'Nièce', 'Autre'];
+
+/** Une réclamation se traite encore (ni traitée, ni rejetée). */
+export const reclamationOuverte = (statut: string) => statut !== 'TRAITEE' && statut !== 'REJETEE';

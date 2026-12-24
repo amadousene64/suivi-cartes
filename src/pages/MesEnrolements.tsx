@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Download, RefreshCw, UserPlus } from 'lucide-react';
+import { Download, RefreshCw, UserPlus, FolderDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TableauEnrolements } from '../composants/enrolements';
@@ -21,6 +21,7 @@ export function MesEnrolements() {
   const supprimer = useAction((id: string) => api.supprimer(`/enrolements/${id}`), () => { setASupprimer(undefined); return 'Enrôlement supprimé.'; });
   const envoyer = useAction(() => synchroniser(compte.id), (r) => (r.envoyes ? `${r.envoyes} enrôlement(s) envoyé(s).` : r.refuses ? undefined : 'Pas de réseau : nouvel essai automatique plus tard.'));
   const exporter = useAction(() => api.telecharger('/enrolements/export', { du, au }));
+  const dossier = useAction(() => api.telecharger('/enrolements/dossier', { du, au }), () => 'Dossier téléchargé.');
 
   useEffect(() => {
     const relire = () => void enAttente(compte.id).then(setAttente);
@@ -45,7 +46,10 @@ export function MesEnrolements() {
           ))}
         </Carton>
       )}
-      <Carton titre="Envoyés" actions={<Bouton icone={<Download size={17} />} enCours={exporter.isPending} onClick={() => exporter.mutate(undefined)}>Exporter en Excel</Bouton>}>
+      <Carton titre="Envoyés" actions={<>
+        <Bouton icone={<Download size={17} />} enCours={exporter.isPending} onClick={() => exporter.mutate(undefined)}>Excel seul</Bouton>
+        <Bouton icone={<FolderDown size={17} />} enCours={dossier.isPending} onClick={() => dossier.mutate(undefined)}>Excel + photos</Bouton>
+      </>}>
         <div className="grille">
           <Saisie libelle="Du" type="date" valeur={du} onValeur={setDu} />
           <Saisie libelle="Au" type="date" valeur={au} onValeur={setAu} />

@@ -261,6 +261,13 @@ export function redresser(img: HTMLImageElement, q: Quad, { largeurMax = 1400, p
 export const versBlob = (canvas: HTMLCanvasElement, q = 0.9) =>
   new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Image illisible'))), 'image/jpeg', q));
 
+/** Rapport grand côté / petit côté du quadrilatère (moyenne des côtés opposés). */
+export function proportions(q: Quad) {
+  const L = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const w = (L(q[0], q[1]) + L(q[3], q[2])) / 2, h = (L(q[0], q[3]) + L(q[1], q[2])) / 2;
+  return Math.max(w, h) / Math.min(w, h);
+}
+
 export interface Cadre {
   /** Image cadrée, ou la photo d'origine si la pièce n'a pas été détectée. */
   blob: Blob;
@@ -272,7 +279,14 @@ export interface Cadre {
 export async function cadrerPiece(fichier: Blob, paysage: boolean): Promise<Cadre> {
   try {
     const img = await chargerImage(fichier);
-    const quad = detecter(img);
+    let quad = detecter(img);
+    // Pièce au format carte bancaire (CNI : 85,6 × 54 mm, soit 1,59) : un cadrage aux proportions éloignées
+    // signale une détection partielle (une moitié de carte délavée par un reflet…). On garde alors la photo
+    // entière plutôt que d'en couper un morceau ; l'agent peut toujours ajuster à la main.
+    if (quad && paysage) {
+      const r = proportions(quad);
+      if (r < 1.3 || r > 1.95) quad = null;
+    }
     if (!quad) return { blob: fichier, quad: null, img };
     return { blob: await versBlob(redresser(img, quad, { paysage })), quad, img };
   } catch {

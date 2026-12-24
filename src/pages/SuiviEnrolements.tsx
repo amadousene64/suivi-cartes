@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Download, Link2 } from 'lucide-react';
+import { Download, Link2, FolderDown } from 'lucide-react';
 import { useState } from 'react';
 import { TableauEnrolements } from '../composants/enrolements';
 import { Bouton, Carton, Choix, Lecture, Page, Saisie, Segments, Tableau, useAction } from '../composants/ui';
@@ -22,13 +22,16 @@ export default function SuiviEnrolements() {
   const stats = useQuery({ queryKey: ['stats-enrolements', filtres], queryFn: () => api.lire<Statistiques>('/enrolements/statistiques', filtres) });
   const dossiers = useQuery({ queryKey: ['enrolements', filtres], queryFn: () => api.lire<DossierEnrolement[]>('/enrolements', filtres), enabled: vue === 'DOSSIERS' });
   const exporter = useAction(() => api.telecharger('/enrolements/export', filtres));
+  const dossier = useAction(() => api.telecharger('/enrolements/dossier', filtres), () => 'Dossier téléchargé.');
   const rapprocher = useAction(() => api.poster<{ enrolements: number; reclamations: number }>('/enrolements/rapprochement'),
     (r) => `Rapprochement terminé : ${pluriel(r.enrolements, 'enrôlement')} et ${pluriel(r.reclamations, 'réclamation')} relié(s) à une carte.`);
   return (
     <Page titre="Suivi des enrôlements" intro="Personnes enrôlées par les agents, cartes produites et reste à produire." actions={
       <>
         {est('ADMIN') && <Bouton icone={<Link2 size={17} />} enCours={rapprocher.isPending} onClick={() => rapprocher.mutate(undefined)}>Relancer le rapprochement</Bouton>}
-        <Bouton icone={<Download size={17} />} enCours={exporter.isPending} onClick={() => exporter.mutate(undefined)}>Exporter en Excel</Bouton>
+        <Bouton icone={<Download size={17} />} enCours={exporter.isPending} onClick={() => exporter.mutate(undefined)}>Excel seul</Bouton>
+        <Bouton icone={<FolderDown size={17} />} enCours={dossier.isPending} onClick={() => dossier.mutate(undefined)}
+          title="Fichier ZIP : un classeur Excel et un dossier de photos (personnes et reçus)">Télécharger (Excel + photos)</Bouton>
       </>
     }>
       <Carton>

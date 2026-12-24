@@ -112,6 +112,7 @@ main { padding: 26px clamp(16px, 2.2vw, 40px) 60px; width: 100%; max-width: 1840
 .bouton.plein:hover:not(:disabled) { background: var(--vert-plein-survol); }
 .bouton.danger { background: var(--rouge); border-color: var(--rouge); color: #fff; }
 .bouton.danger:hover:not(:disabled) { background: var(--rouge-survol); }
+.bouton.lien.rouge { color: var(--rouge-texte); }
 .bouton.lien { border: 0; background: none; padding: 2px 4px; color: var(--vert); text-decoration: underline; }
 .bouton:disabled { opacity: 0.5; cursor: not-allowed; }
 .bouton.bloc { width: 100%; padding: 14px; font-size: 16px; }
@@ -176,7 +177,12 @@ a.compteur:hover { border-color: var(--vert); }
 .photo.petite { width: 36px; height: 36px; border-radius: 50%; font-size: 13px; }
 .photo.grande { width: 112px; height: 140px; border-radius: 10px; font-size: 30px; border: 0; padding: 0; }
 .photo.grande img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pleine { max-width: 100%; max-height: 70dvh; display: block; margin: auto; border-radius: 8px; }
+.pleine { max-width: 100%; max-height: 72dvh; display: block; margin: auto; border-radius: 8px; object-fit: contain; }
+.photo.piece { width: 168px; height: 112px; background: var(--surface-2); border: 1px solid var(--trait); }
+.photo.piece img { object-fit: contain; }
+.agrandie-actions { display: flex; justify-content: flex-end; gap: 16px; font-size: 14px; }
+.agrandie-actions a { color: var(--vert); }
+.fenetre.large .pleine { width: 100%; height: auto; }
 
 /* ── Fenêtres ── */
 .fenetre { border: 0; padding: 0; background: none; width: min(560px, calc(100vw - 24px)); max-width: none; max-height: none; margin: auto; color: inherit; }
@@ -222,6 +228,8 @@ a.compteur:hover { border-color: var(--vert); }
 .prise .vue:focus-within { outline: 2px solid var(--vert); outline-offset: 2px; }
 .prise .vue.pleine-vue { border-style: solid; border-color: var(--vert); }
 .prise .vue img { width: 100%; height: 100%; object-fit: cover; }
+/* pièces d'identité : toujours la photo entière, pour voir tout de suite un mauvais cadrage */
+.prise.piece .vue img { object-fit: contain; background: var(--surface-2); }
 .prise .vue input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 button.vue { width: 100%; padding: 0; font: inherit; }
 .camera { position: relative; background: #000; border-radius: 10px; overflow: hidden; display: grid; place-items: center; min-height: 240px; }
@@ -423,3 +431,6 @@ input.ocr.doute, select.ocr.doute { background: var(--orange-clair); border: 2px
 .themes button { flex-direction: column; justify-content: center; gap: 4px; border: 1px solid var(--trait); background: var(--blanc); padding: 10px 4px; font-size: 14px; text-align: center; }
 .themes button[aria-checked='true'] { border-color: var(--vert); background: var(--vert-clair); color: var(--vert-texte); font-weight: 600; }
 @media (max-width: 900px) { .barre .choix-theme { display: none; } }
+
+/* motif de rejet dans la liste : deux lignes au plus, le texte complet au survol et dans le dossier */
+.motif-rejet { color: var(--rouge-texte); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 340px; }

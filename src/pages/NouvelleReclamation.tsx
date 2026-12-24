@@ -29,6 +29,8 @@ const personne = (role: Personne['role']): Personne => ({
 });
 
 const PIECES = [['CNI', "Carte nationale d'identité"], ['EXTRAIT_DE_NAISSANCE', 'Extrait de naissance'], ['PASSEPORT', 'Passeport'], ['AUTRE', 'Autre']] as const;
+/** Une personne à charge peut n'avoir aucune pièce (jeune enfant…) ; l'adhérent, jamais. */
+const PIECES_CHARGE = [...PIECES, ['AUCUNE', 'Aucune pièce']] as const;
 type Formulaire = 'ADHERENT_NON_RETROUVE' | 'ADHERENT_EXISTANT';
 type Doublon = { numeroPiece: string; detail: string };
 
@@ -71,8 +73,9 @@ export default function NouvelleReclamation() {
     if (type === 'ADHERENT_EXISTANT' && !adherentPret(adherent)) return "Retrouvez d'abord l'adhérent par son code d'immatriculation.";
     for (const p of personnes) {
       const qui = `${p.prenom} ${p.nom}`.trim() || 'Personne';
-      if (!p.numeroPiece.trim()) return `${qui} : le n° de pièce est obligatoire.`;
-      const e = erreurPiece(qui, p.numeroPiece, p.typePiece === 'CNI') ?? erreurIdentite(p);
+      const sansPiece = p.typePiece === 'AUCUNE';
+      if (!sansPiece && !p.numeroPiece.trim()) return `${qui} : le n° de pièce est obligatoire.`;
+      const e = (sansPiece ? null : erreurPiece(qui, p.numeroPiece, p.typePiece === 'CNI')) ?? erreurIdentite(p);
       if (e) return e;
       if (p.role === 'CHARGE' && !p.lien) return `${qui} : indiquez le lien avec l'adhérent.`;
       if (!p.photo) return `${qui} : la photo est obligatoire.`;
@@ -83,7 +86,7 @@ export default function NouvelleReclamation() {
   const ouiNon = (v: string) => (v === '' ? null : v === 'OUI');
   const envoyer = useAction(async (confirmerDoublons: boolean) => {
     if (!confirmerDoublons) {
-      const trouves = await api.poster<Doublon[]>('/reclamations/pieces', personnes.map((p) => p.numeroPiece));
+      const trouves = await api.poster<Doublon[]>('/reclamations/pieces', personnes.filter((p) => p.typePiece !== 'AUCUNE').map((p) => p.numeroPiece));
       if (trouves.length) {
         setDoublons(trouves);
         return null;
@@ -149,10 +152,13 @@ export default function NouvelleReclamation() {
                     {personnes.length > 1 && p.role === 'CHARGE' && <Bouton variante="lien" icone={<Trash2 size={16} />} onClick={() => setPersonnes((l) => l.filter((_, j) => j !== i))}>Retirer</Bouton>}
                   </header>
                   <div className="grille">
-                    <Choix libelle="Pièce" requis valeur={p.typePiece} onValeur={(typePiece) => changer(i, { typePiece })} options={PIECES} />
-                    <Saisie libelle={p.typePiece === 'CNI' ? 'NIN' : 'N° de la pièce'} requis className={lu(p, 'numeroPiece')} valeur={p.numeroPiece} onValeur={(numeroPiece) => changer(i, { numeroPiece })} aide={p.typePiece === 'CNI' ? '13 chiffres, au verso de la carte.' : undefined} />
+                    <Choix libelle="Pièce" requis valeur={p.typePiece} options={p.role === 'CHARGE' ? PIECES_CHARGE : PIECES}
+                      onValeur={(typePiece) => changer(i, typePiece === 'AUCUNE' ? { typePiece, numeroPiece: '', recto: null, verso: null } : { typePiece })} />
+                    {p.typePiece !== 'AUCUNE' && <Saisie libelle={p.typePiece === 'CNI' ? 'NIN' : 'N° de la pièce'} requis className={lu(p, 'numeroPiece')} valeur={p.numeroPiece} onValeur={(numeroPiece) => changer(i, { numeroPiece })} aide={p.typePiece === 'CNI' ? '13 chiffres, au verso de la carte.' : undefined} />}
                   </div>
-                  <PiecesPersonne personne={p} onChanger={(c) => changer(i, c)} />
+                  {p.typePiece === 'AUCUNE'
+                    ? <p className="discret">Aucune pièce : ni numéro ni photo de pièce à fournir pour cette personne.</p>
+                    : <PiecesPersonne personne={p} onChanger={(c) => changer(i, c)} />}
                   <div className="grille">
                     <Saisie libelle="Prénom" requis majuscules className={lu(p, 'prenom')} valeur={p.prenom} onValeur={(prenom) => changer(i, { prenom })} />
                     <Saisie libelle="Nom" requis majuscules className={lu(p, 'nom')} valeur={p.nom} onValeur={(nom) => changer(i, { nom })} />

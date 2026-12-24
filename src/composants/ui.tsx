@@ -295,17 +295,30 @@ export function usePhoto(id: string | null | undefined) {
   return useAdresseImage(id ? data : undefined);
 }
 
-export function Photo({ id, nom, taille = 'petite' }: { id: string | null; nom: string; taille?: 'petite' | 'grande' }) {
+/**
+ * Photo d'une personne ou d'une pièce. « piece » : vignette au format carte, photo entière (jamais rognée),
+ * agrandie en grand avec un lien pour l'ouvrir en plein écran.
+ */
+export function Photo({ id, nom, taille = 'petite' }: { id: string | null; nom: string; taille?: 'petite' | 'grande' | 'piece' }) {
   const adresse = usePhoto(id);
   const [agrandie, setAgrandie] = useState(false);
   if (!adresse) return <span className={`photo ${taille}`} aria-hidden>{initiales(nom)}</span>;
   if (taille === 'petite') return <img className="photo petite" src={adresse} alt="" />;
+  const piece = taille === 'piece';
   return (
     <>
-      <button type="button" className="photo grande" onClick={() => setAgrandie(true)} aria-label={`Agrandir la photo de ${nom}`}>
-        <img src={adresse} alt={`Photo de ${nom}`} />
+      <button type="button" className={`photo grande ${piece ? 'piece' : ''}`} onClick={() => setAgrandie(true)} aria-label={`Agrandir : ${nom}`}>
+        <img src={adresse} alt={piece ? nom : `Photo de ${nom}`} />
       </button>
-      {agrandie && <Fenetre titre={nom} onFermer={() => setAgrandie(false)}><img className="pleine" src={adresse} alt={`Photo de ${nom}`} /></Fenetre>}
+      {agrandie && (
+        <Fenetre titre={nom} large={piece} onFermer={() => setAgrandie(false)}>
+          <img className="pleine" src={adresse} alt={piece ? nom : `Photo de ${nom}`} />
+          <div className="agrandie-actions">
+            <a href={adresse} target="_blank" rel="noopener noreferrer">Ouvrir en plein écran</a>
+            <a href={adresse} download={`${nom.replace(/[^\p{L}\p{N} _-]/gu, '')}.jpg`}>Télécharger</a>
+          </div>
+        </Fenetre>
+      )}
     </>
   );
 }

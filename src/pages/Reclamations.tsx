@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Download, Images } from 'lucide-react';
+import { FolderDown } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bouton, Carton, Choix, Confirmation, Encart, Fenetre, Lecture, Page, Pastille, Saisie, Tableau, useAction } from '../composants/ui';
 import { api } from '../lib/api';
-import { date, FORMULAIRES, pluriel, STATUTS_RECLAMATION } from '../lib/format';
+import { date, FORMULAIRES, pluriel, reclamationOuverte, STATUTS_RECLAMATION } from '../lib/format';
 import { useProfil } from '../lib/session';
 import type { Collegue, DossierReclamation } from '../lib/types';
 import { useSelection } from '../composants/cartes';
@@ -21,10 +21,10 @@ export default function Reclamations() {
   const [fenetre, setFenetre] = useState<'transfert' | 'redistribution'>();
   const selection = useSelection();
   const requete = useQuery({ queryKey: ['reclamations'], queryFn: () => api.lire<DossierReclamation[]>('/reclamations') });
-  const exporter = useAction(() => api.telecharger('/reclamations/export', { du, au }));
-  const photos = useAction(() => api.telecharger('/reclamations/photos', { du, au }));
+  // Dossier ZIP : classeur Excel + dossier « photos » (personnes, pièces recto/verso, reçus).
+  const dossier = useAction(() => api.telecharger('/reclamations/dossier', { du, au }), () => 'Dossier téléchargé.');
   const redistribuer = useAction(() => api.poster<{ nombre: number }>('/reclamations/redistribution'), (r) => { setFenetre(undefined); return `${pluriel(r.nombre, 'réclamation')} redistribuée(s).`; });
-  const gestion = est('ADMIN', 'CARTES_SUPERVISEUR');
+  const telechargement = est('ADMIN', 'CARTES_SUPERVISEUR', 'CARTES_TSI');
   const peutTransferer = est('ADMIN', 'CARTES_TSI');
   const titre = est('CARTES_TSI') ? 'Réclamations à traiter' : est('CARTES_AGENT') ? 'Mes réclamations' : 'Réclamations';
 
@@ -42,8 +42,8 @@ export default function Reclamations() {
       <>
         {est('CARTES_AGENT') && <Bouton variante="plein" onClick={() => naviguer('/reclamations/nouvelle')}>Nouvelle réclamation</Bouton>}
         {est('ADMIN') && <Bouton onClick={() => setFenetre('redistribution')}>Redistribuer</Bouton>}
-        {gestion && <Bouton icone={<Download size={17} />} enCours={exporter.isPending} onClick={() => exporter.mutate(undefined)}>Export Excel avec photos</Bouton>}
-        {gestion && <Bouton icone={<Images size={17} />} enCours={photos.isPending} onClick={() => photos.mutate(undefined)}>Photos (ZIP)</Bouton>}
+        {telechargement && <Bouton icone={<FolderDown size={17} />} enCours={dossier.isPending} onClick={() => dossier.mutate(undefined)}
+          title="Fichier ZIP : un classeur Excel et un dossier de photos (personnes, pièces, reçus)">Télécharger (Excel + photos)</Bouton>}
       </>
     }>
       {est('CARTES_TSI') && <Disponibilite />}
@@ -54,11 +54,11 @@ export default function Reclamations() {
           <Saisie libelle="Du" type="date" valeur={du} onValeur={setDu} />
           <Saisie libelle="Au" type="date" valeur={au} onValeur={setAu} />
         </div>
-        {gestion && <p className="discret">Les exports portent sur la période choisie.</p>}
+        {telechargement && <p className="discret">Le téléchargement porte sur la période choisie{est('CARTES_TSI') ? ' et sur les réclamations qui vous sont attribuées' : ''} : un fichier ZIP avec le classeur Excel et le dossier des photos (personnes, pièces recto et verso, reçus), reliées au classeur par des liens.</p>}
         <Lecture requete={requete}>
           {(liste) => {
             const visibles = filtrer(liste);
-            const ouvertes = new Set(visibles.filter((d) => d.reclamation.statut !== 'TRAITEE').map((d) => d.reclamation.id));
+            const ouvertes = new Set(visibles.filter((d) => reclamationOuverte(d.reclamation.statut)).map((d) => d.reclamation.id));
             return (
               <Tableau lignes={visibles} cle={(d) => d.reclamation.id} onLigne={(d) => naviguer(`/reclamations/${d.reclamation.id}`)}
                 selection={peutTransferer ? { choisies: selection.choisies, basculer: (id) => ouvertes.has(id) && selection.basculer(id), basculerPage: () => selection.basculerPage([...ouvertes]) } : undefined}
@@ -72,7 +72,9 @@ export default function Reclamations() {
                   ...(est('CARTES_AGENT') ? [] : [{ titre: 'Agent', cellule: ({ reclamation: r }: DossierReclamation) => r.agentNom }]),
                   ...(est('CARTES_TSI') ? [] : [{ titre: 'TSI', cellule: ({ reclamation: r }: DossierReclamation) => r.tsiNom ?? '—' }]),
                   { titre: 'Statut', cellule: ({ reclamation: r }) => <span><Pastille ton={STATUTS_RECLAMATION[r.statut][1]}>{STATUTS_RECLAMATION[r.statut][0]}</Pastille>{est('CARTES_AGENT') && !r.vueParAgent && <> <Pastille ton="jaune">Nouveau</Pastille></>}</span> },
-                  { titre: 'Résultat', cellule: ({ reclamation: r }) => `${r.nbRetrouves} retrouvé(s), ${r.nbNonRetrouves} non, ${r.nbATraiter} à traiter` },
+                  { titre: 'Résultat', cellule: ({ reclamation: r }) => (r.statut === 'REJETEE'
+                    ? <span className="motif-rejet" title={r.motifRejet ?? ''}>Motif : {r.motifRejet}</span>
+                    : `${r.nbRetrouves} retrouvé(s), ${r.nbNonRetrouves} non, ${r.nbATraiter} à traiter`) },
                 ]} />
             );
           }}

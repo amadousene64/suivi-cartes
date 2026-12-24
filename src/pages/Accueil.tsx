@@ -11,7 +11,7 @@ interface TableauDeBord {
   joursDormance: number;
   cartes: { total: number; produites: number; chezAgents: number; remises: number; dormantes: number; inconnuesLibres: number; inconnuesAttribuees: number; sansAgent: number; aReceptionner: number; manquantes: number; lotsAReceptionner: number };
   enrolements: { enroles: number; produits: number; reste: number } | null;
-  reclamations: { total: number; ouvertes: number; traitees: number; nonAffectees: number; retrouves: number; nonRetrouves: number } | null;
+  reclamations: { total: number; ouvertes: number; traitees: number; nonAffectees: number; retrouves: number; nonRetrouves: number; rejetees: number } | null;
   agents: { id: string; nom: string; type: 'PROMOTION' | 'BUREAU' | null; total: number; produites: number; chezAgent: number; dormantes: number; remises: number; reclamations: number; reclamationsTraitees: number }[];
   tsi: { id: string; nom: string; disponible: boolean; affectees: number; ouvertes: number; traitees: number }[];
 }
@@ -77,6 +77,7 @@ function Terrain({ t }: { t: TableauDeBord }) {
         ['Total', t.reclamations.total, 'gris', '/reclamations'],
         ['En traitement', t.reclamations.ouvertes, 'orange', '/reclamations'],
         ['Traitées', t.reclamations.traitees, 'vert', '/reclamations'],
+        ['Rejetées', t.reclamations.rejetees, 'rouge', '/reclamations?statut=REJETEE'],
       ]} />}
     </>
   );
@@ -117,6 +118,7 @@ function Gestion({ t }: { t: TableauDeBord }) {
         ['Total', t.reclamations.total, 'gris', '/reclamations'],
         ['En traitement', t.reclamations.ouvertes, 'orange', '/reclamations'],
         ['Sans TSI', t.reclamations.nonAffectees, 'rouge', '/reclamations?statut=NON_AFFECTEE'],
+        ['Rejetées', t.reclamations.rejetees, 'rouge', '/reclamations?statut=REJETEE'],
         ['Personnes retrouvées et produites', t.reclamations.retrouves, 'vert'],
         ['Personnes non retrouvées', t.reclamations.nonRetrouves, 'rouge'],
       ]} />}
